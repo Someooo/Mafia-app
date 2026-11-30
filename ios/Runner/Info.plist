@@ -5,7 +5,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>BarberSync</string>
+		<string>مافيا</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -13,7 +13,7 @@
 		<key>CFBundleInfoDictionaryVersion</key>
 		<string>6.0</string>
 		<key>CFBundleName</key>
-		<string>BarberSync</string>
+		<string>mafia_app</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>
@@ -51,5 +51,7 @@
 		<false/>
 		<key>NSCameraUsageDescription</key>
 		<string>يحتاج التطبيق إلى الكاميرا لمسح رمز QR والانضمام إلى غرفة اللعب</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>يحتاج التطبيق إلى الميكروفون لتسجيل التوجيهات الصوتية المخصصة لليدر اللعبة</string>
 	</dict>
 </plist>
