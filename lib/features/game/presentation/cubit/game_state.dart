@@ -33,11 +33,23 @@ class GameState {
 
   int get mandatoryCount => GameRole.mandatoryRoles.length;
 
+  /// Base Mafia count according to the Phase 1 V2 scaling rule:
+  /// - `6..11` players -> `2` Mafia
+  /// - `12..18` players -> `playerCount ~/ 4` (`3` for `12..15`, `4` for `16..18`)
+  int get baseMafiaCount => RoleShuffler.calculateBaseMafiaCount(playerCount);
+
+  /// Extra [GameRole.regularMafia] slots automatically added beyond the 2 mandatory Mafia roles.
+  int get autoRegularMafiaCount =>
+      RoleShuffler.calculateAutoRegularMafiaCount(playerCount);
+
   int get selectedOptionalCount => enabledOptionalRoleIds.length;
 
   /// Dynamic count of regular citizens filling the remaining player slots.
   int get remainingCitizenCount =>
-      playerCount - mandatoryCount - selectedOptionalCount;
+      playerCount -
+      mandatoryCount -
+      autoRegularMafiaCount -
+      selectedOptionalCount;
 
   bool get canIncrementPlayers => playerCount < RoleShuffler.maxPlayers;
 
@@ -61,9 +73,7 @@ class GameState {
           .where((GameRole role) => role.team == RoleTeam.mafia)
           .length;
     }
-    int count = GameRole.mandatoryRoles
-        .where((GameRole role) => role.team == RoleTeam.mafia)
-        .length;
+    int count = baseMafiaCount;
     for (final GameRole role in GameRole.optionalRoles) {
       if (enabledOptionalRoleIds.contains(role.id) &&
           role.team == RoleTeam.mafia) {

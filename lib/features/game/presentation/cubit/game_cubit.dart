@@ -71,7 +71,9 @@ class GameCubit extends Cubit<GameState> {
     }
     unawaited(HapticFeedback.lightImpact());
     final int nextCount = state.playerCount - 1;
-    final int maxOptionalAllowed = nextCount - state.mandatoryCount;
+    final int maxOptionalAllowed = nextCount -
+        state.mandatoryCount -
+        RoleShuffler.calculateAutoRegularMafiaCount(nextCount);
     final Set<String> updatedOptional =
         Set<String>.from(state.enabledOptionalRoleIds);
 

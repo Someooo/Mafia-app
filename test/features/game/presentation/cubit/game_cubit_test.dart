@@ -57,6 +57,68 @@ void main() {
     );
 
     test(
+      'dynamically updates SetupScreen live faction counters and remainingCitizenCount across 6, 9, 11, 12, 15, and 16 players',
+      () {
+        final GameCubit cubit = GameCubit();
+
+        // 6 players: 2 Mafia, 4 Citizens (2 regular citizens)
+        expect(cubit.state.playerCount, 6);
+        expect(cubit.state.totalMafiaCount, 2);
+        expect(cubit.state.totalCitizensTeamCount, 4);
+        expect(cubit.state.remainingCitizenCount, 2);
+
+        // Advance to 9 players: 2 Mafia, 7 Citizens (5 regular citizens)
+        while (cubit.state.playerCount < 9) {
+          cubit.incrementPlayerCount();
+        }
+        expect(cubit.state.playerCount, 9);
+        expect(cubit.state.totalMafiaCount, 2);
+        expect(cubit.state.totalCitizensTeamCount, 7);
+        expect(cubit.state.remainingCitizenCount, 5);
+
+        // Advance to 11 players: 2 Mafia, 9 Citizens (7 regular citizens)
+        while (cubit.state.playerCount < 11) {
+          cubit.incrementPlayerCount();
+        }
+        expect(cubit.state.playerCount, 11);
+        expect(cubit.state.totalMafiaCount, 2);
+        expect(cubit.state.totalCitizensTeamCount, 9);
+        expect(cubit.state.remainingCitizenCount, 7);
+
+        // Advance to 12 players: 3 Mafia (12 ~/ 4), 9 Citizens (7 regular citizens)
+        cubit.incrementPlayerCount();
+        expect(cubit.state.playerCount, 12);
+        expect(cubit.state.totalMafiaCount, 3);
+        expect(cubit.state.totalCitizensTeamCount, 9);
+        expect(cubit.state.remainingCitizenCount, 7);
+
+        // Advance to 15 players: 3 Mafia (15 ~/ 4), 12 Citizens (10 regular citizens)
+        while (cubit.state.playerCount < 15) {
+          cubit.incrementPlayerCount();
+        }
+        expect(cubit.state.playerCount, 15);
+        expect(cubit.state.totalMafiaCount, 3);
+        expect(cubit.state.totalCitizensTeamCount, 12);
+        expect(cubit.state.remainingCitizenCount, 10);
+
+        // Advance to 16 players: 4 Mafia (16 ~/ 4), 12 Citizens (10 regular citizens)
+        cubit.incrementPlayerCount();
+        expect(cubit.state.playerCount, 16);
+        expect(cubit.state.totalMafiaCount, 4);
+        expect(cubit.state.totalCitizensTeamCount, 12);
+        expect(cubit.state.remainingCitizenCount, 10);
+
+        // Toggling optional regular_mafia at 16 players adds a 5th Mafia and reduces remainingCitizenCount to 9
+        cubit.toggleOptionalRole(GameRole.regularMafia.id);
+        expect(cubit.state.totalMafiaCount, 5);
+        expect(cubit.state.totalCitizensTeamCount, 11);
+        expect(cubit.state.remainingCitizenCount, 9);
+
+        cubit.close();
+      },
+    );
+
+    test(
       'revealing one card locks all other cards until claimed and pass-phone overlay is dismissed',
       () {
         final GameCubit cubit = GameCubit();

@@ -33,8 +33,9 @@ class GameSettingsStorage {
         .map((GameRole role) => role.id)
         .toSet();
 
-    final int maxOptionalAllowed =
-        playerCount - GameRole.mandatoryRoles.length;
+    final int maxOptionalAllowed = playerCount -
+        GameRole.mandatoryRoles.length -
+        RoleShuffler.calculateAutoRegularMafiaCount(playerCount);
 
     final Set<String> enabledOptionalRoleIds = <String>{};
     for (final String id in savedRoleIds) {
