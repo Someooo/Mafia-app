@@ -13,6 +13,8 @@ import 'features/game/presentation/pages/home_screen.dart';
 import 'features/profile/presentation/cubit/profile_cubit.dart';
 import 'features/profile/presentation/cubit/profile_state.dart';
 import 'features/room/presentation/cubit/room_cubit.dart';
+import 'features/room_invites/presentation/cubit/room_invite_cubit.dart';
+import 'features/room_invites/presentation/widgets/room_invite_listener_overlay.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -33,40 +35,57 @@ Future<void> main() async {
   FlutterNativeSplash.remove();
 }
 
-class BarberSyncApp extends StatelessWidget {
+class BarberSyncApp extends StatefulWidget {
   const BarberSyncApp({
     super.key,
     this.profileCubit,
     this.friendsCubit,
     this.roomCubit,
+    this.roomInviteCubit,
   });
 
   final ProfileCubit? profileCubit;
   final FriendsCubit? friendsCubit;
   final RoomCubit? roomCubit;
+  final RoomInviteCubit? roomInviteCubit;
+
+  @override
+  State<BarberSyncApp> createState() => _BarberSyncAppState();
+}
+
+class _BarberSyncAppState extends State<BarberSyncApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
   ProfileCubit _createProfileCubit() {
-    if (profileCubit != null) {
-      return profileCubit!;
+    if (widget.profileCubit != null) {
+      return widget.profileCubit!;
     }
     setupServiceLocator();
     return sl<ProfileCubit>()..initializeProfile();
   }
 
   FriendsCubit _createFriendsCubit() {
-    if (friendsCubit != null) {
-      return friendsCubit!;
+    if (widget.friendsCubit != null) {
+      return widget.friendsCubit!;
     }
     setupServiceLocator();
     return sl<FriendsCubit>();
   }
 
   RoomCubit _createRoomCubit() {
-    if (roomCubit != null) {
-      return roomCubit!;
+    if (widget.roomCubit != null) {
+      return widget.roomCubit!;
     }
     setupServiceLocator();
     return sl<RoomCubit>();
+  }
+
+  RoomInviteCubit _createRoomInviteCubit() {
+    if (widget.roomInviteCubit != null) {
+      return widget.roomInviteCubit!;
+    }
+    setupServiceLocator();
+    return sl<RoomInviteCubit>();
   }
 
   @override
@@ -85,6 +104,9 @@ class BarberSyncApp extends StatelessWidget {
         BlocProvider<RoomCubit>(
           create: (_) => _createRoomCubit(),
         ),
+        BlocProvider<RoomInviteCubit>(
+          create: (_) => _createRoomInviteCubit(),
+        ),
       ],
       child: BlocListener<ProfileCubit, ProfileState>(
         listenWhen: (ProfileState previous, ProfileState current) =>
@@ -94,9 +116,13 @@ class BarberSyncApp extends StatelessWidget {
           final String? uid = state.profile?.uid;
           if (uid != null && uid.isNotEmpty) {
             context.read<FriendsCubit>().startWatching(uid);
+            context
+                .read<RoomInviteCubit>()
+                .startWatchingIncomingInvites(uid);
           }
         },
         child: MaterialApp(
+          navigatorKey: _navigatorKey,
           title: 'مافيا',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.theme,
@@ -112,7 +138,10 @@ class BarberSyncApp extends StatelessWidget {
           builder: (BuildContext context, Widget? child) {
             return Directionality(
               textDirection: TextDirection.rtl,
-              child: child ?? const SizedBox.shrink(),
+              child: RoomInviteListenerOverlay(
+                navigatorKey: _navigatorKey,
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
           home: const HomeScreen(),

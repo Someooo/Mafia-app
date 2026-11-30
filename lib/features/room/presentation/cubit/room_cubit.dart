@@ -193,9 +193,41 @@ class RoomCubit extends Cubit<RoomState> {
       ),
     );
 
+    return joinRoomById(
+      roomId: parsedRoomId,
+      player: player,
+    );
+  }
+
+  Future<GameRoom?> joinRoomById({
+    required String roomId,
+    required PlayerProfile player,
+  }) async {
+    if (isClosed) {
+      return null;
+    }
+    final String trimmedId = roomId.trim();
+    if (trimmedId.isEmpty) {
+      emit(
+        state.copyWith(
+          status: RoomStatus.error,
+          errorMessage: 'معرف الغرفة غير صالح',
+        ),
+      );
+      return null;
+    }
+
+    emit(
+      state.copyWith(
+        status: RoomStatus.joining,
+        errorMessage: null,
+        actionMessage: null,
+      ),
+    );
+
     try {
       final GameRoom joined = await _repository.joinRoomById(
-        roomId: parsedRoomId,
+        roomId: trimmedId,
         player: player,
       );
       if (isClosed) {
@@ -228,7 +260,7 @@ class RoomCubit extends Cubit<RoomState> {
       emit(
         state.copyWith(
           status: RoomStatus.error,
-          errorMessage: 'تعذر الانضمام عبر رمز QR',
+          errorMessage: 'تعذر الانضمام إلى الغرفة',
         ),
       );
       return null;

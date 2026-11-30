@@ -9,6 +9,9 @@ import '../../features/profile/presentation/cubit/profile_cubit.dart';
 import '../../features/room/data/repositories/firebase_room_repository.dart';
 import '../../features/room/domain/repositories/room_repository.dart';
 import '../../features/room/presentation/cubit/room_cubit.dart';
+import '../../features/room_invites/data/repositories/firebase_room_invite_repository.dart';
+import '../../features/room_invites/domain/repositories/room_invite_repository.dart';
+import '../../features/room_invites/presentation/cubit/room_invite_cubit.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -41,6 +44,16 @@ void setupServiceLocator() {
   if (!sl.isRegistered<RoomCubit>()) {
     sl.registerFactory<RoomCubit>(
       () => RoomCubit(repository: sl<RoomRepository>()),
+    );
+  }
+  if (!sl.isRegistered<RoomInviteRepository>()) {
+    sl.registerLazySingleton<RoomInviteRepository>(
+      () => FirebaseRoomInviteRepository(),
+    );
+  }
+  if (!sl.isRegistered<RoomInviteCubit>()) {
+    sl.registerFactory<RoomInviteCubit>(
+      () => RoomInviteCubit(repository: sl<RoomInviteRepository>()),
     );
   }
 }
