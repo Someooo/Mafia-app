@@ -13,6 +13,11 @@ import '../../../friends/presentation/screens/friends_screen.dart';
 import '../../../profile/domain/entities/player_profile.dart';
 import '../../../profile/presentation/cubit/profile_cubit.dart';
 import '../../../profile/presentation/cubit/profile_state.dart';
+import '../../../room/domain/entities/game_room.dart';
+import '../../../room/presentation/cubit/room_cubit.dart';
+import '../../../room/presentation/cubit/room_state.dart';
+import '../../../room/presentation/screens/join_room_screen.dart';
+import '../../../room/presentation/screens/room_lobby_screen.dart';
 import '../../domain/entities/game_role.dart';
 import '../utils/game_asset_precacher.dart';
 import '../widgets/role_guide_sheet.dart';
@@ -65,171 +70,287 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.margin,
-                vertical: AppSpacing.lg,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm + AppSpacing.xs,
-                          vertical: AppSpacing.xs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.charcoalCardTier1,
-                          borderRadius: AppRadius.baseAll,
-                          border: Border.all(
-                            color: AppColors.borderResting,
-                            width: AppElevation.borderWidth,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                color: AppColors.syndicateCrimson,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Text(
-                              'طاولة اللعب السرية',
-                              style: AppTypography.labelMedium.copyWith(
-                                color: AppColors.pureWhite,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        '♠ ♦',
-                        style: AppTypography.headlineSmall.copyWith(
-                          color: AppColors.pipInactive,
-                        ),
-                      ),
-                    ],
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.margin,
+                    vertical: AppSpacing.lg,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  const _PlayerIdentityHeaderCard(),
-                  const Spacer(),
-                  Center(
-                    child: Container(
-                      width: 210,
-                      height: 210,
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      decoration: BoxDecoration(
-                        color: AppColors.charcoalCardTier2,
-                        borderRadius: AppRadius.xlAll,
-                        border: Border.all(
-                          color: AppColors.syndicateCrimson,
-                          width: AppElevation.borderWidth,
-                        ),
-                        boxShadow: const [AppElevation.activeCardGlow],
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight:
+                          (constraints.maxHeight - (AppSpacing.lg * 2)).clamp(
+                        0.0,
+                        double.infinity,
                       ),
-                      child: Stack(
-                        fit: StackFit.expand,
+                    ),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          ClipRRect(
-                            borderRadius: AppRadius.lgAll,
-                            child: Image.asset(
-                              GameAssets.logo,
-                              fit: BoxFit.cover,
-                              cacheWidth: 420,
-                              filterQuality: FilterQuality.medium,
-                              errorBuilder: (_, __, ___) => Container(
-                                color: AppColors.charcoalCardTier1,
-                                child: const Icon(
-                                  Icons.local_police_outlined,
-                                  size: 64,
-                                  color: AppColors.syndicateCrimson,
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm + AppSpacing.xs,
+                                  vertical: AppSpacing.xs,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.charcoalCardTier1,
+                                  borderRadius: AppRadius.baseAll,
+                                  border: Border.all(
+                                    color: AppColors.borderResting,
+                                    width: AppElevation.borderWidth,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.syndicateCrimson,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Text(
+                                      'طاولة اللعب السرية',
+                                      style: AppTypography.labelMedium.copyWith(
+                                        color: AppColors.pureWhite,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
-                          ),
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
+                              Text(
+                                '♠ ♦',
+                                style: AppTypography.headlineSmall.copyWith(
+                                  color: AppColors.pipInactive,
+                                ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          const _PlayerIdentityHeaderCard(),
+                          const Spacer(),
+                          const SizedBox(height: AppSpacing.md),
+                          Center(
+                            child: Container(
+                              width: 190,
+                              height: 190,
+                              padding: const EdgeInsets.all(AppSpacing.sm),
                               decoration: BoxDecoration(
-                                color: AppColors.obsidianCanvas
-                                    .withValues(alpha: 0.82),
-                                borderRadius: AppRadius.smAll,
+                                color: AppColors.charcoalCardTier2,
+                                borderRadius: AppRadius.xlAll,
                                 border: Border.all(
                                   color: AppColors.syndicateCrimson,
-                                  width: 0.8,
+                                  width: AppElevation.borderWidth,
                                 ),
+                                boxShadow: const [AppElevation.activeCardGlow],
                               ),
-                              child: Text(
-                                'م ♠',
-                                style: AppTypography.labelSmall.copyWith(
-                                  color: AppColors.syndicateCrimson,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: AppRadius.lgAll,
+                                    child: Image.asset(
+                                      GameAssets.logo,
+                                      fit: BoxFit.cover,
+                                      cacheWidth: 420,
+                                      filterQuality: FilterQuality.medium,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        color: AppColors.charcoalCardTier1,
+                                        child: const Icon(
+                                          Icons.local_police_outlined,
+                                          size: 64,
+                                          color: AppColors.syndicateCrimson,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 8,
+                                    right: 8,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.obsidianCanvas
+                                            .withValues(alpha: 0.82),
+                                        borderRadius: AppRadius.smAll,
+                                        border: Border.all(
+                                          color: AppColors.syndicateCrimson,
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'م ♠',
+                                        style: AppTypography.labelSmall.copyWith(
+                                          color: AppColors.syndicateCrimson,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            'مافيا',
+                            textAlign: TextAlign.center,
+                            style: AppTypography.displayLarge,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'لعبة الذكاء والشك',
+                            textAlign: TextAlign.center,
+                            style: AppTypography.bodyLarge.copyWith(
+                              color: AppColors.mutedSlateSilver,
+                            ),
+                          ),
+                          const Spacer(),
+                          const SizedBox(height: AppSpacing.md),
+                          const _OnlineRoomsActionRow(),
+                          const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+                          Text(
+                            'لعب على نفس الجهاز (بدون إنترنت)',
+                            textAlign: TextAlign.center,
+                            style: AppTypography.labelSmall,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          SizedBox(
+                            height: 52,
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const SetupScreen(),
+                                  ),
+                                );
+                              },
+                              icon:
+                                  const Icon(Icons.play_arrow_rounded, size: 22),
+                              label: const Text('لعبة جديدة'),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          SizedBox(
+                            height: 52,
+                            child: OutlinedButton.icon(
+                              onPressed: () => RoleGuideSheet.show(context),
+                              icon: const Icon(
+                                Icons.menu_book_outlined,
+                                size: 20,
+                              ),
+                              label: const Text('دليل الأدوار'),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.lg),
-                  Text(
-                    'مافيا',
-                    textAlign: TextAlign.center,
-                    style: AppTypography.displayLarge,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'لعبة الذكاء والشك',
-                    textAlign: TextAlign.center,
-                    style: AppTypography.bodyLarge.copyWith(
-                      color: AppColors.mutedSlateSilver,
-                    ),
-                  ),
-                  const Spacer(),
-                  SizedBox(
-                    height: 52,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const SetupScreen(),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.play_arrow_rounded, size: 22),
-                      label: const Text('لعبة جديدة'),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  SizedBox(
-                    height: 52,
-                    child: OutlinedButton.icon(
-                      onPressed: () => RoleGuideSheet.show(context),
-                      icon: const Icon(Icons.menu_book_outlined, size: 20),
-                      label: const Text('دليل الأدوار'),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _OnlineRoomsActionRow extends StatelessWidget {
+  const _OnlineRoomsActionRow();
+
+  Future<void> _handleCreateOnlineRoom(BuildContext context) async {
+    final PlayerProfile? host = context.read<ProfileCubit>().state.profile;
+    if (host == null) {
+      return;
+    }
+    unawaited(HapticFeedback.mediumImpact());
+    final GameRoom? created =
+        await context.read<RoomCubit>().createRoom(host: host);
+    if (!context.mounted) {
+      return;
+    }
+    if (created != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const RoomLobbyScreen(),
+        ),
+      );
+      return;
+    }
+
+    final String? error = context.read<RoomCubit>().state.errorMessage;
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.charcoalCardTier2,
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              error,
+              style: AppTypography.labelLarge.copyWith(
+                color: AppColors.pureWhite,
+              ),
+            ),
+          ),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: SizedBox(
+            height: 50,
+            child: BlocSelector<RoomCubit, RoomState, bool>(
+              selector: (RoomState state) => state.isCreating,
+              builder: (BuildContext context, bool isCreating) {
+                return ElevatedButton.icon(
+                  onPressed:
+                      isCreating ? null : () => _handleCreateOnlineRoom(context),
+                  icon: const Icon(Icons.wifi_tethering_rounded, size: 18),
+                  label: Text(
+                    isCreating ? 'جاري الإنشاء...' : 'إنشاء غرفة أونلاين',
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: SizedBox(
+            height: 50,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                unawaited(HapticFeedback.lightImpact());
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const JoinRoomScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+              label: const Text('انضمام لغرفة'),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

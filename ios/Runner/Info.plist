@@ -49,5 +49,7 @@
 		<true/>
 		<key>UIViewControllerBasedStatusBarAppearance</key>
 		<false/>
+		<key>NSCameraUsageDescription</key>
+		<string>يحتاج التطبيق إلى الكاميرا لمسح رمز QR والانضمام إلى غرفة اللعب</string>
 	</dict>
 </plist>

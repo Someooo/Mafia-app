@@ -12,6 +12,7 @@ import 'features/game/presentation/cubit/game_cubit.dart';
 import 'features/game/presentation/pages/home_screen.dart';
 import 'features/profile/presentation/cubit/profile_cubit.dart';
 import 'features/profile/presentation/cubit/profile_state.dart';
+import 'features/room/presentation/cubit/room_cubit.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -37,10 +38,12 @@ class BarberSyncApp extends StatelessWidget {
     super.key,
     this.profileCubit,
     this.friendsCubit,
+    this.roomCubit,
   });
 
   final ProfileCubit? profileCubit;
   final FriendsCubit? friendsCubit;
+  final RoomCubit? roomCubit;
 
   ProfileCubit _createProfileCubit() {
     if (profileCubit != null) {
@@ -58,6 +61,14 @@ class BarberSyncApp extends StatelessWidget {
     return sl<FriendsCubit>();
   }
 
+  RoomCubit _createRoomCubit() {
+    if (roomCubit != null) {
+      return roomCubit!;
+    }
+    setupServiceLocator();
+    return sl<RoomCubit>();
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
@@ -70,6 +81,9 @@ class BarberSyncApp extends StatelessWidget {
         ),
         BlocProvider<FriendsCubit>(
           create: (_) => _createFriendsCubit(),
+        ),
+        BlocProvider<RoomCubit>(
+          create: (_) => _createRoomCubit(),
         ),
       ],
       child: BlocListener<ProfileCubit, ProfileState>(
