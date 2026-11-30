@@ -13,6 +13,7 @@ import 'features/game/presentation/pages/home_screen.dart';
 import 'features/profile/presentation/cubit/profile_cubit.dart';
 import 'features/profile/presentation/cubit/profile_state.dart';
 import 'features/room/presentation/cubit/room_cubit.dart';
+import 'features/room_game/presentation/cubit/online_game_cubit.dart';
 import 'features/room_invites/presentation/cubit/room_invite_cubit.dart';
 import 'features/room_invites/presentation/widgets/room_invite_listener_overlay.dart';
 import 'firebase_options.dart';
@@ -42,12 +43,14 @@ class BarberSyncApp extends StatefulWidget {
     this.friendsCubit,
     this.roomCubit,
     this.roomInviteCubit,
+    this.onlineGameCubit,
   });
 
   final ProfileCubit? profileCubit;
   final FriendsCubit? friendsCubit;
   final RoomCubit? roomCubit;
   final RoomInviteCubit? roomInviteCubit;
+  final OnlineGameCubit? onlineGameCubit;
 
   @override
   State<BarberSyncApp> createState() => _BarberSyncAppState();
@@ -88,6 +91,14 @@ class _BarberSyncAppState extends State<BarberSyncApp> {
     return sl<RoomInviteCubit>();
   }
 
+  OnlineGameCubit _createOnlineGameCubit() {
+    if (widget.onlineGameCubit != null) {
+      return widget.onlineGameCubit!;
+    }
+    setupServiceLocator();
+    return sl<OnlineGameCubit>();
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
@@ -106,6 +117,9 @@ class _BarberSyncAppState extends State<BarberSyncApp> {
         ),
         BlocProvider<RoomInviteCubit>(
           create: (_) => _createRoomInviteCubit(),
+        ),
+        BlocProvider<OnlineGameCubit>(
+          create: (_) => _createOnlineGameCubit(),
         ),
       ],
       child: BlocListener<ProfileCubit, ProfileState>(

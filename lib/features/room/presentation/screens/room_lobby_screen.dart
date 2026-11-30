@@ -13,6 +13,8 @@ import '../../../friends/presentation/cubit/friends_cubit.dart';
 import '../../../friends/presentation/cubit/friends_state.dart';
 import '../../../profile/domain/entities/player_profile.dart';
 import '../../../profile/presentation/cubit/profile_cubit.dart';
+import '../../../room_game/presentation/screens/online_game_screen.dart';
+import '../../../room_game/presentation/screens/online_role_setup_screen.dart';
 import '../../../room_invites/presentation/cubit/room_invite_cubit.dart';
 import '../../../room_invites/presentation/cubit/room_invite_state.dart';
 import '../../domain/entities/game_room.dart';
@@ -115,8 +117,24 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
   Widget build(BuildContext context) {
     return BlocListener<RoomCubit, RoomState>(
       listenWhen: (RoomState previous, RoomState current) =>
-          previous.isInLobby && !current.isInLobby,
+          (previous.isInLobby && !current.isInLobby) ||
+          (previous.room?.status != GameRoomStatus.playing &&
+              current.room?.status == GameRoomStatus.playing),
       listener: (BuildContext context, RoomState state) {
+        final GameRoom? activeRoom = state.room;
+        if (activeRoom != null &&
+            activeRoom.status == GameRoomStatus.playing) {
+          final String? currentUid =
+              context.read<ProfileCubit>().state.profile?.uid;
+          if (currentUid != activeRoom.hostUid) {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => OnlineGameScreen(roomId: activeRoom.roomId),
+              ),
+            );
+          }
+          return;
+        }
         if (state.actionMessage != null) {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
@@ -791,20 +809,11 @@ class _RoomLobbyFooter extends StatelessWidget {
                   onPressed: canStart
                       ? () {
                           unawaited(HapticFeedback.mediumImpact());
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                backgroundColor: AppColors.charcoalCardTier2,
-                                behavior: SnackBarBehavior.floating,
-                                content: Text(
-                                  'اكتمل نصاب الغرفة (${room.participants.length} لاعبين) — جاهز لإعداد وتوزيع الأدوار',
-                                  style: AppTypography.labelLarge.copyWith(
-                                    color: AppColors.pureWhite,
-                                  ),
-                                ),
-                              ),
-                            );
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => OnlineRoleSetupScreen(room: room),
+                            ),
+                          );
                         }
                       : null,
                   icon: const Icon(Icons.tune_rounded, size: 20),

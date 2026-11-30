@@ -215,6 +215,15 @@ class GameRole {
     return null;
   }
 
+  static GameRole? findById(String id) {
+    for (final GameRole role in allRoles) {
+      if (role.id == id) {
+        return role;
+      }
+    }
+    return null;
+  }
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) {
