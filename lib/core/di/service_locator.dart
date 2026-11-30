@@ -1,5 +1,8 @@
 import 'package:get_it/get_it.dart';
 
+import '../../features/friends/data/repositories/firebase_friends_repository.dart';
+import '../../features/friends/domain/repositories/friends_repository.dart';
+import '../../features/friends/presentation/cubit/friends_cubit.dart';
 import '../../features/profile/data/repositories/firebase_profile_repository.dart';
 import '../../features/profile/domain/repositories/profile_repository.dart';
 import '../../features/profile/presentation/cubit/profile_cubit.dart';
@@ -15,6 +18,16 @@ void setupServiceLocator() {
   if (!sl.isRegistered<ProfileCubit>()) {
     sl.registerFactory<ProfileCubit>(
       () => ProfileCubit(repository: sl<ProfileRepository>()),
+    );
+  }
+  if (!sl.isRegistered<FriendsRepository>()) {
+    sl.registerLazySingleton<FriendsRepository>(
+      () => FirebaseFriendsRepository(),
+    );
+  }
+  if (!sl.isRegistered<FriendsCubit>()) {
+    sl.registerFactory<FriendsCubit>(
+      () => FriendsCubit(repository: sl<FriendsRepository>()),
     );
   }
 }

@@ -7,6 +7,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../friends/presentation/cubit/friends_cubit.dart';
+import '../../../friends/presentation/cubit/friends_state.dart';
+import '../../../friends/presentation/screens/friends_screen.dart';
 import '../../../profile/domain/entities/player_profile.dart';
 import '../../../profile/presentation/cubit/profile_cubit.dart';
 import '../../../profile/presentation/cubit/profile_state.dart';
@@ -395,7 +398,89 @@ class _PlayerIdentityHeaderCard extends StatelessWidget {
                 tooltip: 'تعديل الاسم',
                 visualDensity: VisualDensity.compact,
               ),
+              const _FriendsHeaderActionButton(),
             ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _FriendsHeaderActionButton extends StatelessWidget {
+  const _FriendsHeaderActionButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocSelector<FriendsCubit, FriendsState, int>(
+      selector: (FriendsState state) => state.incomingRequestsCount,
+      builder: (BuildContext context, int incomingCount) {
+        return Padding(
+          padding: const EdgeInsets.only(right: AppSpacing.xs),
+          child: InkWell(
+            onTap: () {
+              unawaited(HapticFeedback.lightImpact());
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const FriendsScreen(),
+                ),
+              );
+            },
+            borderRadius: AppRadius.baseAll,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm + 2,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.charcoalCardTier2,
+                borderRadius: AppRadius.baseAll,
+                border: Border.all(
+                  color: incomingCount > 0
+                      ? AppColors.syndicateCrimson
+                      : AppColors.borderRaised,
+                  width: AppElevation.borderWidth,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.people_outline_rounded,
+                    size: 16,
+                    color: AppColors.pureWhite,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    'الأصدقاء',
+                    style: AppTypography.labelSmall.copyWith(
+                      color: AppColors.pureWhite,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (incomingCount > 0) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.syndicateCrimson,
+                        borderRadius: AppRadius.fullAll,
+                      ),
+                      child: Text(
+                        '$incomingCount',
+                        style: AppTypography.labelSmall.copyWith(
+                          color: AppColors.pureWhite,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         );
       },
