@@ -5,7 +5,6 @@ import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../domain/entities/game_role.dart';
 
-/// Displays a bottom sheet showcasing all 8 roles in the Obsidian Syndicate deck.
 class RoleGuideSheet extends StatelessWidget {
   const RoleGuideSheet({super.key});
 
@@ -103,7 +102,10 @@ class RoleGuideSheet extends StatelessWidget {
                     const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
                 itemBuilder: (BuildContext context, int index) {
                   final GameRole role = GameRole.allRoles[index];
-                  return _RoleGuideCard(role: role);
+                  return _RoleGuideCard(
+                    key: ValueKey<String>(role.id),
+                    role: role,
+                  );
                 },
               ),
             ),
@@ -115,7 +117,10 @@ class RoleGuideSheet extends StatelessWidget {
 }
 
 class _RoleGuideCard extends StatelessWidget {
-  const _RoleGuideCard({required this.role});
+  const _RoleGuideCard({
+    super.key,
+    required this.role,
+  });
 
   final GameRole role;
 
@@ -125,127 +130,128 @@ class _RoleGuideCard extends StatelessWidget {
     final Color factionColor =
         isMafia ? AppColors.syndicateCrimson : AppColors.citizensTeam;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
-      decoration: BoxDecoration(
-        color: AppColors.charcoalCardTier1,
-        borderRadius: AppRadius.lgAll,
-        border: Border.all(
-          color: AppColors.borderResting,
-          width: AppElevation.borderWidth,
+    return RepaintBoundary(
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.sm + AppSpacing.xs),
+        decoration: BoxDecoration(
+          color: AppColors.charcoalCardTier1,
+          borderRadius: AppRadius.lgAll,
+          border: Border.all(
+            color: AppColors.borderResting,
+            width: AppElevation.borderWidth,
+          ),
         ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // Role portrait with corner suit badge
-          Stack(
-            children: [
-              Container(
-                width: 64,
-                height: 82,
-                decoration: BoxDecoration(
-                  color: AppColors.obsidianCanvas,
-                  borderRadius: AppRadius.baseAll,
-                  border: Border.all(
-                    color: factionColor.withValues(alpha: 0.6),
-                    width: AppElevation.borderWidth,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Stack(
+              children: [
+                Container(
+                  width: 64,
+                  height: 82,
+                  decoration: BoxDecoration(
+                    color: AppColors.obsidianCanvas,
+                    borderRadius: AppRadius.baseAll,
+                    border: Border.all(
+                      color: factionColor.withValues(alpha: 0.6),
+                      width: AppElevation.borderWidth,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Image.asset(
+                    role.imagePath,
+                    fit: BoxFit.cover,
+                    cacheWidth: 180,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, __, ___) => Center(
+                      child: Text(
+                        role.team.cornerIndex,
+                        style: AppTypography.headlineMedium.copyWith(
+                          color: factionColor,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: Image.asset(
-                  role.imagePath,
-                  fit: BoxFit.cover,
-                  cacheWidth: 180,
-                  filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, __, ___) => Center(
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.obsidianCanvas.withValues(alpha: 0.85),
+                      borderRadius: AppRadius.smAll,
+                      border: Border.all(
+                        color: factionColor,
+                        width: 0.8,
+                      ),
+                    ),
                     child: Text(
                       role.team.cornerIndex,
-                      style: AppTypography.headlineMedium.copyWith(
+                      style: AppTypography.labelSmall.copyWith(
                         color: factionColor,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                ),
-              ),
-              Positioned(
-                top: 4,
-                right: 4,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.obsidianCanvas.withValues(alpha: 0.85),
-                    borderRadius: AppRadius.smAll,
-                    border: Border.all(
-                      color: factionColor,
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Text(
-                    role.team.cornerIndex,
-                    style: AppTypography.labelSmall.copyWith(
-                      color: factionColor,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        role.title,
-                        style: AppTypography.headlineSmall,
-                      ),
-                    ),
-                    _FactionBadge(
-                      label: role.team.arabicLabel,
-                      color: factionColor,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  role.description,
-                  style: AppTypography.bodyMedium.copyWith(
-                    color: AppColors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    Icon(
-                      role.isMandatory
-                          ? Icons.lock_outline
-                          : Icons.tune_outlined,
-                      size: 13,
-                      color: AppColors.mutedSlateSilver,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      role.isMandatory
-                          ? 'دور أساسي إجباري'
-                          : (role.isOptionalSelectable
-                              ? 'دور تكتيكي اختياري'
-                              : 'دور مواطن أساسي'),
-                      style: AppTypography.labelSmall,
-                    ),
-                  ],
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          role.title,
+                          style: AppTypography.headlineSmall,
+                        ),
+                      ),
+                      _FactionBadge(
+                        label: role.team.arabicLabel,
+                        color: factionColor,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    role.description,
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Icon(
+                        role.isMandatory
+                            ? Icons.lock_outline
+                            : Icons.tune_outlined,
+                        size: 13,
+                        color: AppColors.mutedSlateSilver,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        role.isMandatory
+                            ? 'دور أساسي إجباري'
+                            : (role.isOptionalSelectable
+                                ? 'دور تكتيكي اختياري'
+                                : 'دور مواطن أساسي'),
+                        style: AppTypography.labelSmall,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

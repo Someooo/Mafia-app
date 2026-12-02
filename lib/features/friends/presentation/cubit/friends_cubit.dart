@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../profile/domain/entities/player_profile.dart';
-import '../../data/repositories/firebase_friends_repository.dart';
 import '../../domain/entities/friend_entry.dart';
 import '../../domain/entities/friend_request.dart';
+import '../../domain/entities/player_tag_validator.dart';
 import '../../domain/exceptions/friends_exception.dart';
 import '../../domain/repositories/friends_repository.dart';
 import 'friends_state.dart';
@@ -78,7 +78,7 @@ class FriendsCubit extends Cubit<FriendsState> {
     if (isClosed) {
       return;
     }
-    final String normalized = FirebaseFriendsRepository.normalizeTag(rawTag);
+    final String normalized = PlayerTagValidator.normalize(rawTag);
     if (normalized.isEmpty) {
       emit(
         state.copyWith(
@@ -174,6 +174,10 @@ class FriendsCubit extends Cubit<FriendsState> {
     );
 
     try {
+      PlayerTagValidator.validateNotSelfRequest(
+        currentUser: currentUser,
+        targetPlayer: target,
+      );
       await _repository.sendFriendRequest(
         currentUser: currentUser,
         targetPlayer: target,
@@ -236,8 +240,7 @@ class FriendsCubit extends Cubit<FriendsState> {
       emit(
         state.copyWith(
           isProcessingAction: false,
-          actionMessage:
-              'تم قبول طلب الصداقة من ${request.senderName}',
+          actionMessage: 'تم قبول طلب الصداقة من ${request.senderName}',
           errorMessage: null,
         ),
       );

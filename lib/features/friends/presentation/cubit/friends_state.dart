@@ -65,4 +65,45 @@ class FriendsState {
       isProcessingAction: isProcessingAction ?? this.isProcessingAction,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) {
+      return true;
+    }
+    if (other is! FriendsState) {
+      return false;
+    }
+    if (other.searchStatus != searchStatus ||
+        other.searchedPlayer != searchedPlayer ||
+        other.actionMessage != actionMessage ||
+        other.errorMessage != errorMessage ||
+        other.isProcessingAction != isProcessingAction ||
+        other.friends.length != friends.length ||
+        other.incomingRequests.length != incomingRequests.length) {
+      return false;
+    }
+    for (int i = 0; i < friends.length; i++) {
+      if (other.friends[i] != friends[i]) {
+        return false;
+      }
+    }
+    for (int i = 0; i < incomingRequests.length; i++) {
+      if (other.incomingRequests[i] != incomingRequests[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        Object.hashAll(friends),
+        Object.hashAll(incomingRequests),
+        searchStatus,
+        searchedPlayer,
+        actionMessage,
+        errorMessage,
+        isProcessingAction,
+      );
 }

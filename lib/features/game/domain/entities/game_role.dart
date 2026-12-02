@@ -1,6 +1,3 @@
-/// Faction alignment in the Obsidian Syndicate universe.
-///
-/// Pure Dart domain entity with zero Flutter or UI dependencies.
 enum RoleTeam {
   mafia,
   citizens;
@@ -14,7 +11,6 @@ enum RoleTeam {
     }
   }
 
-  /// Corner index initial as specified in DESIGN.md ("م" for Mafia, "مـ" for Citizen).
   String get cornerIndex {
     switch (this) {
       case RoleTeam.mafia:
@@ -24,7 +20,6 @@ enum RoleTeam {
     }
   }
 
-  /// Playing card suit symbol associated with the faction.
   String get suitSymbol {
     switch (this) {
       case RoleTeam.mafia:
@@ -35,9 +30,6 @@ enum RoleTeam {
   }
 }
 
-/// Centralized asset paths matching the exact files in `assets/images/` and `assets/audio/`.
-///
-/// Pure Dart constants with zero Flutter dependencies.
 abstract final class GameAssets {
   static const String logo = 'assets/images/لوقو النيتف سبلاش.jpg';
   static const String cardBack = 'assets/images/ظهر البطاقه.png';
@@ -51,7 +43,6 @@ abstract final class GameAssets {
   static const String sniper = 'assets/images/قناص الصالحين.jpg';
   static const String regularCitizen = 'assets/images/مواطن صالح.jpg';
 
-  // Night-1 Moderator Audio Assets (relative to `assets/` for AudioPlayer AssetSource, and full paths)
   static const String nightSleepAudioSource = 'audio/night_sleep.mp3';
   static const String mafiaWakeAudioSource = 'audio/mafia_wake.mp3';
   static const String mafiaSleepAudioSource = 'audio/mafia_sleep.mp3';
@@ -62,7 +53,6 @@ abstract final class GameAssets {
   static const String mafiaSleepAudio = 'assets/audio/mafia_sleep.mp3';
   static const String cityWakeAudio = 'assets/audio/city_wake.mp3';
 
-  /// All card and branding image paths to pre-cache into Flutter's ImageCache.
   static const List<String> allCardAndBrandAssets = [
     logo,
     cardBack,
@@ -77,7 +67,6 @@ abstract final class GameAssets {
   ];
 }
 
-/// Immutable pure-Dart domain model representing a Mafia role card.
 class GameRole {
   const GameRole({
     required this.id,
@@ -96,8 +85,6 @@ class GameRole {
   final RoleTeam team;
   final String imagePath;
   final bool isOptionalSelectable;
-
-  // --- Mandatory Roles (4) ---
 
   static const GameRole mafiaLeader = GameRole(
     id: 'mafia_leader',
@@ -135,8 +122,6 @@ class GameRole {
     imagePath: GameAssets.medic,
   );
 
-  // --- Optional Toggleable Roles (3) ---
-
   static const GameRole avengerVillager = GameRole(
     id: 'avenger_villager',
     title: 'ولد الصالحين',
@@ -167,8 +152,6 @@ class GameRole {
     imagePath: GameAssets.regularMafia,
   );
 
-  // --- Standard Filler Role ---
-
   static const GameRole regularCitizen = GameRole(
     id: 'regular_citizen',
     title: 'مواطن صالح',
@@ -179,7 +162,6 @@ class GameRole {
     imagePath: GameAssets.regularCitizen,
   );
 
-  /// Exactly 4 mandatory roles required in every match (N >= 6).
   static const List<GameRole> mandatoryRoles = [
     citizensLeader,
     medic,
@@ -187,14 +169,12 @@ class GameRole {
     silencerMafia,
   ];
 
-  /// Optional roles that can be toggled on/off in the setup screen.
   static const List<GameRole> optionalRoles = [
     avengerVillager,
     sniper,
     regularMafia,
   ];
 
-  /// Complete encyclopedia of all 8 roles for the Role Guide bottom sheet.
   static const List<GameRole> allRoles = [
     mafiaLeader,
     silencerMafia,
@@ -207,7 +187,7 @@ class GameRole {
   ];
 
   static GameRole? findOptionalById(String id) {
-    for (final role in optionalRoles) {
+    for (final GameRole role in optionalRoles) {
       if (role.id == id) {
         return role;
       }

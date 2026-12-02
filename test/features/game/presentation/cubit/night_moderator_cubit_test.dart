@@ -41,7 +41,6 @@ void main() {
         expect(cubit.state.remainingSeconds, 0);
         expect(fakeAudio.playedAssets, isEmpty);
 
-        // Elapse 20 seconds while in standby -> still in standby, zero audio played
         await tester.pump(const Duration(seconds: 20));
         expect(cubit.state.phase, NightOnePhase.standby);
         expect(cubit.state.isRunning, isFalse);
@@ -65,7 +64,6 @@ void main() {
         cubit.startNightSequence();
         await tester.pump();
 
-        // Phase 1: everyoneSleep (15s)
         expect(cubit.state.phase, NightOnePhase.everyoneSleep);
         expect(cubit.state.remainingSeconds, 15);
         expect(
@@ -77,12 +75,10 @@ void main() {
         expect(fakeAudio.playedAssets.last, GameAssets.nightSleepAudioSource);
         expect(fakeAudio.stopCount, 1);
 
-        // Advance 14 seconds -> still in everyoneSleep with 1s left
         await tester.pump(const Duration(seconds: 14));
         expect(cubit.state.phase, NightOnePhase.everyoneSleep);
         expect(cubit.state.remainingSeconds, 1);
 
-        // Advance 1 more second (total 15s) -> transitions to Phase 2: mafiaWake (12s)
         await tester.pump(const Duration(seconds: 1));
         expect(cubit.state.phase, NightOnePhase.mafiaWake);
         expect(cubit.state.remainingSeconds, 12);
@@ -93,7 +89,6 @@ void main() {
         expect(cubit.state.phase.isMafiaActive, isTrue);
         expect(fakeAudio.playedAssets.last, GameAssets.mafiaWakeAudioSource);
 
-        // Advance 12 seconds -> transitions to Phase 3: mafiaSleep (5s)
         await tester.pump(const Duration(seconds: 12));
         expect(cubit.state.phase, NightOnePhase.mafiaSleep);
         expect(cubit.state.remainingSeconds, 5);
@@ -103,7 +98,6 @@ void main() {
         );
         expect(fakeAudio.playedAssets.last, GameAssets.mafiaSleepAudioSource);
 
-        // Advance 5 seconds -> transitions to Phase 4: everyoneWake (3s)
         await tester.pump(const Duration(seconds: 5));
         expect(cubit.state.phase, NightOnePhase.everyoneWake);
         expect(cubit.state.remainingSeconds, 3);
@@ -113,7 +107,6 @@ void main() {
         );
         expect(fakeAudio.playedAssets.last, GameAssets.cityWakeAudioSource);
 
-        // Advance final 3 seconds -> completes Night Moderator
         await tester.pump(const Duration(seconds: 3));
         expect(cubit.state.phase, NightOnePhase.completed);
         expect(cubit.state.isCompleted, isTrue);
@@ -134,8 +127,8 @@ void main() {
 
         cubit.startNightSequence();
         await tester.pump();
-        await tester.pump(const Duration(seconds: 15)); // Now in mafiaWake (12s)
-        await tester.pump(const Duration(seconds: 4)); // 8s remaining in mafiaWake
+        await tester.pump(const Duration(seconds: 15));
+        await tester.pump(const Duration(seconds: 4));
 
         expect(cubit.state.phase, NightOnePhase.mafiaWake);
         expect(cubit.state.remainingSeconds, 8);
@@ -161,7 +154,7 @@ void main() {
 
         cubit.startNightSequence();
         await tester.pump();
-        await tester.pump(const Duration(seconds: 20)); // Inside mafiaWake
+        await tester.pump(const Duration(seconds: 20));
         expect(cubit.state.phase, NightOnePhase.mafiaWake);
         final int playedCountBeforeRestart = fakeAudio.playedAssets.length;
 
@@ -172,10 +165,8 @@ void main() {
         expect(cubit.state.remainingSeconds, 0);
         expect(cubit.state.isRunning, isFalse);
         expect(cubit.state.isCompleted, isFalse);
-        // No new audio played on returning to standby
         expect(fakeAudio.playedAssets.length, playedCountBeforeRestart);
 
-        // Elapse time in standby -> remains in standby until startNightSequence() is called again
         await tester.pump(const Duration(seconds: 10));
         expect(cubit.state.phase, NightOnePhase.standby);
 

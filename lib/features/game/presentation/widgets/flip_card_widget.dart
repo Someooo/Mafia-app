@@ -8,11 +8,6 @@ import '../../../../core/theme/app_typography.dart';
 import '../../domain/entities/game_role.dart';
 import '../../domain/entities/playable_card.dart';
 
-/// 3D Y-axis rotating role card following the exact 2:3 portrait aspect ratio
-/// of the generated role card artwork (`assets/images/*.jpg`).
-///
-/// Wrapped in a [RepaintBoundary] so 3D perspective transforms stay isolated
-/// on their own compositing layer without repainting sibling cards.
 class FlipCardWidget extends StatefulWidget {
   const FlipCardWidget({
     super.key,
@@ -27,7 +22,6 @@ class FlipCardWidget extends StatefulWidget {
   final VoidCallback onTapHidden;
   final VoidCallback onTapRevealed;
 
-  /// Exact 2:3 portrait aspect ratio matching the role card artwork.
   static const double cardAspectRatio = 2 / 3;
 
   @override
@@ -122,8 +116,6 @@ class _FlipCardWidgetState extends State<FlipCardWidget>
   }
 }
 
-/// Large 3D spotlight flip card used when a player reveals a card in the overlay.
-/// Automatically animates a 3D Y-axis flip from `card_back` to the 2:3 role artwork.
 class SpotlightRoleFlipCard extends StatefulWidget {
   const SpotlightRoleFlipCard({
     super.key,
@@ -204,7 +196,6 @@ class _SpotlightRoleFlipCardState extends State<SpotlightRoleFlipCard>
   }
 }
 
-/// Renders the uncropped 2:3 role card artwork inside an `#0D0D0D` frame.
 class RoleCardFace extends StatelessWidget {
   const RoleCardFace({
     super.key,
@@ -318,7 +309,6 @@ class _CardBackFace extends StatelessWidget {
                 ),
               ),
             ),
-            // Top-right decorative playing card pip (unnumbered for intuitive picking)
             Positioned(
               top: 6,
               right: 8,
@@ -329,7 +319,6 @@ class _CardBackFace extends StatelessWidget {
                 ),
               ),
             ),
-            // Bottom-left decorative playing card pip
             Positioned(
               bottom: 6,
               left: 8,

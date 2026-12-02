@@ -22,13 +22,11 @@ void main() {
         expect(cubit.state.playerCount, 6);
         expect(cubit.state.remainingCitizenCount, 2);
 
-        // At 6 players (4 mandatory + 2 remaining slots), only 2 optional roles can be enabled
         cubit.toggleOptionalRole(GameRole.avengerVillager.id);
         cubit.toggleOptionalRole(GameRole.sniper.id);
         expect(cubit.state.selectedOptionalCount, 2);
         expect(cubit.state.remainingCitizenCount, 0);
 
-        // Attempting to enable a 3rd optional role when remainingCitizenCount == 0 is blocked
         cubit.toggleOptionalRole(GameRole.regularMafia.id);
         expect(
           cubit.state.enabledOptionalRoleIds
@@ -37,7 +35,6 @@ void main() {
         );
         expect(cubit.state.remainingCitizenCount, 0);
 
-        // Increasing player count to 7 unlocks the slot
         cubit.incrementPlayerCount();
         expect(cubit.state.playerCount, 7);
         expect(cubit.state.remainingCitizenCount, 1);
@@ -46,7 +43,6 @@ void main() {
         expect(cubit.state.selectedOptionalCount, 3);
         expect(cubit.state.remainingCitizenCount, 0);
 
-        // Decreasing player count back to 6 automatically trims 1 optional role to keep remainingCitizenCount >= 0
         cubit.decrementPlayerCount();
         expect(cubit.state.playerCount, 6);
         expect(cubit.state.selectedOptionalCount, 2);
@@ -61,13 +57,11 @@ void main() {
       () {
         final GameCubit cubit = GameCubit();
 
-        // 6 players: 2 Mafia, 4 Citizens (2 regular citizens)
         expect(cubit.state.playerCount, 6);
         expect(cubit.state.totalMafiaCount, 2);
         expect(cubit.state.totalCitizensTeamCount, 4);
         expect(cubit.state.remainingCitizenCount, 2);
 
-        // Advance to 9 players: 2 Mafia, 7 Citizens (5 regular citizens)
         while (cubit.state.playerCount < 9) {
           cubit.incrementPlayerCount();
         }
@@ -76,7 +70,6 @@ void main() {
         expect(cubit.state.totalCitizensTeamCount, 7);
         expect(cubit.state.remainingCitizenCount, 5);
 
-        // Advance to 11 players: 2 Mafia, 9 Citizens (7 regular citizens)
         while (cubit.state.playerCount < 11) {
           cubit.incrementPlayerCount();
         }
@@ -85,14 +78,12 @@ void main() {
         expect(cubit.state.totalCitizensTeamCount, 9);
         expect(cubit.state.remainingCitizenCount, 7);
 
-        // Advance to 12 players: 3 Mafia (12 ~/ 4), 9 Citizens (7 regular citizens)
         cubit.incrementPlayerCount();
         expect(cubit.state.playerCount, 12);
         expect(cubit.state.totalMafiaCount, 3);
         expect(cubit.state.totalCitizensTeamCount, 9);
         expect(cubit.state.remainingCitizenCount, 7);
 
-        // Advance to 15 players: 3 Mafia (15 ~/ 4), 12 Citizens (10 regular citizens)
         while (cubit.state.playerCount < 15) {
           cubit.incrementPlayerCount();
         }
@@ -101,14 +92,12 @@ void main() {
         expect(cubit.state.totalCitizensTeamCount, 12);
         expect(cubit.state.remainingCitizenCount, 10);
 
-        // Advance to 16 players: 4 Mafia (16 ~/ 4), 12 Citizens (10 regular citizens)
         cubit.incrementPlayerCount();
         expect(cubit.state.playerCount, 16);
         expect(cubit.state.totalMafiaCount, 4);
         expect(cubit.state.totalCitizensTeamCount, 12);
         expect(cubit.state.remainingCitizenCount, 10);
 
-        // Toggling optional regular_mafia at 16 players adds a 5th Mafia and reduces remainingCitizenCount to 9
         cubit.toggleOptionalRole(GameRole.regularMafia.id);
         expect(cubit.state.totalMafiaCount, 5);
         expect(cubit.state.totalCitizensTeamCount, 11);
@@ -128,17 +117,14 @@ void main() {
         expect(cubit.state.revealedCardIndex, isNull);
         expect(cubit.state.currentTurnPlayerNumber, 1);
 
-        // Reveal card 0
         cubit.revealCard(0);
         expect(cubit.state.revealedCardIndex, 0);
         expect(cubit.state.cards[0].isRevealed, isTrue);
 
-        // Attempt to reveal card 1 while card 0 is still revealed -> MUST BE BLOCKED
         cubit.revealCard(1);
         expect(cubit.state.revealedCardIndex, 0);
         expect(cubit.state.cards[1].isHidden, isTrue);
 
-        // Claim and hide card 0 -> binds to Player #1 and advances turn to Player #2
         cubit.claimAndHideCard(0);
         expect(cubit.state.cards[0].isClaimed, isTrue);
         expect(cubit.state.cards[0].assignedPlayerNumber, 1);
@@ -147,16 +133,13 @@ void main() {
         expect(cubit.state.showPassPhoneOverlay, isTrue);
         expect(cubit.state.currentTurnPlayerNumber, 2);
 
-        // Attempt to reveal card 1 while Pass-the-Phone privacy shield is still active -> MUST BE BLOCKED
         cubit.revealCard(1);
         expect(cubit.state.revealedCardIndex, isNull);
         expect(cubit.state.cards[1].isHidden, isTrue);
 
-        // Dismiss Pass-the-Phone privacy shield -> unlocks next turn
         cubit.dismissPassPhoneOverlay();
         expect(cubit.state.showPassPhoneOverlay, isFalse);
 
-        // Now player 2 can reveal card 1
         cubit.revealCard(1);
         expect(cubit.state.revealedCardIndex, 1);
         expect(cubit.state.cards[1].isRevealed, isTrue);
@@ -171,7 +154,6 @@ void main() {
         final GameCubit cubit = GameCubit();
         cubit.dealCards();
 
-        // Players pick cards in non-linear grid order: [4, 1, 5, 0, 3, 2]
         const List<int> pickOrder = [4, 1, 5, 0, 3, 2];
 
         for (int turn = 0; turn < pickOrder.length; turn++) {
@@ -201,7 +183,6 @@ void main() {
         expect(cubit.state.playerRoles.length, 6);
         expect(cubit.state.showPassPhoneOverlay, isFalse);
 
-        // Verify Player #1 (who picked card index 4) and Player #3 (who picked card index 5)
         final GameRole? player1Role = cubit.verifyPlayerRole(1);
         expect(player1Role, cubit.state.cards[4].role);
         expect(cubit.state.revealedEliminatedPlayers, contains(1));
@@ -210,7 +191,6 @@ void main() {
         expect(player3Role, cubit.state.cards[5].role);
         expect(cubit.state.revealedEliminatedPlayers, containsAll(<int>[1, 3]));
 
-        // Out-of-range player numbers return null and are not added
         expect(cubit.verifyPlayerRole(0), isNull);
         expect(cubit.verifyPlayerRole(99), isNull);
         expect(cubit.state.revealedEliminatedPlayers.length, 2);
@@ -223,7 +203,6 @@ void main() {
       'accurately tracks aliveMafiaCount, aliveCitizensCount, and triggers isMafiaVictory when aliveMafiaCount >= aliveCitizensCount',
       () {
         final GameCubit cubit = GameCubit();
-        // Default 6 players: 2 mandatory Mafia + 4 Citizens
         cubit.dealCards();
 
         for (int i = 0; i < cubit.state.cards.length; i++) {
@@ -241,20 +220,17 @@ void main() {
         expect(cubit.state.isMafiaVictory, isFalse);
         expect(cubit.state.isCitizensVictory, isFalse);
 
-        // Find all Citizen player numbers
         final List<int> citizenPlayers = cubit.state.playerRoles.entries
             .where((e) => e.value.team == RoleTeam.citizens)
             .map((e) => e.key)
             .toList();
 
-        // Eliminate 1st Citizen -> 2 Mafia vs 3 Citizens (game continues)
         cubit.verifyPlayerRole(citizenPlayers[0]);
         expect(cubit.state.eliminatedCitizensCount, 1);
         expect(cubit.state.aliveCitizensCount, 3);
         expect(cubit.state.aliveMafiaCount, 2);
         expect(cubit.state.isMafiaVictory, isFalse);
 
-        // Eliminate 2nd Citizen -> 2 Mafia vs 2 Citizens -> MAFIA VICTORY!
         cubit.verifyPlayerRole(citizenPlayers[1]);
         expect(cubit.state.eliminatedCitizensCount, 2);
         expect(cubit.state.aliveCitizensCount, 2);
@@ -286,14 +262,12 @@ void main() {
             .toList();
         expect(mafiaPlayers.length, 2);
 
-        // Eliminate 1st Mafia -> 1 Mafia alive (game continues)
         cubit.verifyPlayerRole(mafiaPlayers[0]);
         expect(cubit.state.eliminatedMafiaCount, 1);
         expect(cubit.state.aliveMafiaCount, 1);
         expect(cubit.state.isCitizensVictory, isFalse);
         expect(cubit.state.isMafiaVictory, isFalse);
 
-        // Eliminate 2nd Mafia -> 0 Mafia alive -> CITIZENS VICTORY!
         cubit.verifyPlayerRole(mafiaPlayers[1]);
         expect(cubit.state.eliminatedMafiaCount, 2);
         expect(cubit.state.aliveMafiaCount, 0);
@@ -308,8 +282,8 @@ void main() {
       'startInstantRematch() preserves playerCount and enabledOptionalRoleIds, generates a newly shuffled deck, and resets currentTurnPlayerNumber to 1',
       () {
         final GameCubit cubit = GameCubit();
-        cubit.incrementPlayerCount(); // 7
-        cubit.incrementPlayerCount(); // 8
+        cubit.incrementPlayerCount();
+        cubit.incrementPlayerCount();
         cubit.toggleOptionalRole(GameRole.sniper.id);
         cubit.toggleOptionalRole(GameRole.regularMafia.id);
 
@@ -328,7 +302,6 @@ void main() {
         expect(cubit.state.playerRoles.length, 8);
         expect(cubit.state.revealedEliminatedPlayers.length, 2);
 
-        // Trigger Instant Rematch
         cubit.startInstantRematch();
 
         expect(cubit.state.playerCount, 8);
@@ -359,8 +332,8 @@ void main() {
       'persists and restores playerCount and enabledOptionalRoleIds via SharedPreferences',
       () async {
         final GameCubit firstCubit = GameCubit();
-        firstCubit.incrementPlayerCount(); // 7
-        firstCubit.incrementPlayerCount(); // 8
+        firstCubit.incrementPlayerCount();
+        firstCubit.incrementPlayerCount();
         firstCubit.toggleOptionalRole(GameRole.sniper.id);
         await firstCubit.close();
 

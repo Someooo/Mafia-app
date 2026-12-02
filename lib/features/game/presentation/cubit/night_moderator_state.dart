@@ -2,10 +2,8 @@ import '../../domain/entities/night_one_phase.dart';
 
 export '../../domain/entities/night_one_phase.dart';
 
-/// Alias preserving backwards compatibility with existing references.
 typedef NightModeratorPhase = NightOnePhase;
 
-/// Immutable state for the Night-1 Moderator sequence.
 class NightModeratorState {
   const NightModeratorState({
     this.phase = NightOnePhase.standby,
@@ -19,8 +17,6 @@ class NightModeratorState {
   final int remainingSeconds;
   final bool isRunning;
   final bool isCompleted;
-
-  /// Tracks how many times phase audio was triggered (useful for UI feedback & tests).
   final int audioPlaybackCount;
 
   bool get isStandby => phase == NightOnePhase.standby;
@@ -49,4 +45,26 @@ class NightModeratorState {
       audioPlaybackCount: audioPlaybackCount ?? this.audioPlaybackCount,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) {
+      return true;
+    }
+    return other is NightModeratorState &&
+        other.phase == phase &&
+        other.remainingSeconds == remainingSeconds &&
+        other.isRunning == isRunning &&
+        other.isCompleted == isCompleted &&
+        other.audioPlaybackCount == audioPlaybackCount;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        phase,
+        remainingSeconds,
+        isRunning,
+        isCompleted,
+        audioPlaybackCount,
+      );
 }

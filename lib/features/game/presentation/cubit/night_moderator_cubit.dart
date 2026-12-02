@@ -1,64 +1,15 @@
 import 'dart:async';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../data/datasources/audio_players_night_audio_player.dart';
+import '../../domain/repositories/night_audio_repository.dart';
 import 'night_moderator_state.dart';
 
-/// Abstraction over `audioplayers` with safe `try/catch` fallback so missing
-/// audio devices or test environments never crash the Night Moderator timer.
-abstract class NightAudioPlayer {
-  Future<void> playAsset(String assetSourcePath);
-  Future<void> stop();
-  Future<void> dispose();
-}
+export '../../data/datasources/audio_players_night_audio_player.dart';
+export '../../domain/repositories/night_audio_repository.dart';
 
-/// Default production implementation backed by `package:audioplayers`.
-class AudioPlayersNightAudioPlayer implements NightAudioPlayer {
-  AudioPlayersNightAudioPlayer([AudioPlayer? player]) : _player = player;
-
-  AudioPlayer? _player;
-
-  AudioPlayer _ensurePlayer() {
-    return _player ??= AudioPlayer();
-  }
-
-  @override
-  Future<void> playAsset(String assetSourcePath) async {
-    try {
-      final AudioPlayer player = _ensurePlayer();
-      await player.stop();
-      await player.play(AssetSource(assetSourcePath));
-    } catch (_) {
-      // Safe fallback when audio hardware/channel is unavailable.
-    }
-  }
-
-  @override
-  Future<void> stop() async {
-    try {
-      await _player?.stop();
-    } catch (_) {}
-  }
-
-  @override
-  Future<void> dispose() async {
-    try {
-      await _player?.stop();
-      await _player?.dispose();
-    } catch (_) {}
-  }
-}
-
-/// Controls the automated Night-1 Audio & Visual Moderator state machine:
-/// - Starts in `NightOnePhase.standby` (waiting for manual trigger, no audio/timer).
-/// - `startNightSequence()` transitions into:
-///   1. `everyoneSleep` (15s) -> `night_sleep.mp3`
-///   2. `mafiaWake` (12s) -> `mafia_wake.mp3`
-///   3. `mafiaSleep` (5s) -> `mafia_sleep.mp3`
-///   4. `everyoneWake` (3s) -> `city_wake.mp3`
-///   5. `completed` -> auto-navigates to `VerificationVaultScreen`
 class NightModeratorCubit extends Cubit<NightModeratorState> {
   NightModeratorCubit({
     NightAudioPlayer? audioPlayer,
@@ -78,7 +29,6 @@ class NightModeratorCubit extends Cubit<NightModeratorState> {
   final Duration _tickInterval;
   Timer? _countdownTimer;
 
-  /// Manually starts the Night-1 sequence from `standby` into `everyoneSleep` (15s).
   void startNightSequence() {
     if (isClosed) {
       return;
@@ -87,7 +37,6 @@ class NightModeratorCubit extends Cubit<NightModeratorState> {
     _enterPhase(NightOnePhase.everyoneSleep);
   }
 
-  /// Replays the audio prompt for the currently active [NightOnePhase].
   Future<void> replayCurrentPhaseAudio() async {
     if (isClosed) {
       return;
@@ -106,8 +55,6 @@ class NightModeratorCubit extends Cubit<NightModeratorState> {
     await _audioPlayer.playAsset(audioSource);
   }
 
-  /// Stops any active audio/timer and returns cleanly to [NightOnePhase.standby]
-  /// so players can start the night sequence again when ready.
   Future<void> restartNightModerator() async {
     if (isClosed) {
       return;
@@ -129,7 +76,6 @@ class NightModeratorCubit extends Cubit<NightModeratorState> {
     );
   }
 
-  /// Immediately stops audio and timers and transitions to [NightOnePhase.completed].
   Future<void> skipNightModerator() async {
     if (isClosed) {
       return;
@@ -198,7 +144,6 @@ class NightModeratorCubit extends Cubit<NightModeratorState> {
       return;
     }
 
-    // Current phase finished -> advance to next active phase or complete sequence.
     const List<NightOnePhase> activePhases = NightOnePhase.activePhases;
     final int currentIndex = activePhases.indexOf(state.phase);
 

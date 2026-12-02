@@ -9,9 +9,9 @@ import '../../domain/entities/game_role.dart';
 import '../cubit/game_cubit.dart';
 import '../cubit/game_state.dart';
 import '../widgets/flip_card_widget.dart';
+import '../widgets/verification_vault_widgets.dart';
 import 'night_moderator_screen.dart';
 
-/// Standalone Scaffold wrapper for the Post-Deal Player Verification Vault.
 class VerificationVaultScreen extends StatelessWidget {
   const VerificationVaultScreen({
     super.key,
@@ -49,13 +49,6 @@ class VerificationVaultScreen extends StatelessWidget {
   }
 }
 
-/// Post-Deal Player Verification Vault ("خزنة التحقق من الهوية").
-///
-/// Includes:
-/// 1. Live Faction Balance Bar ("المافيا الأحياء" vs "الصالحون الأحياء") via [BlocSelector]
-/// 2. Automatic Win-Condition Banner (Mafia Victory / Citizens Victory) via [BlocSelector]
-/// 3. Suspense Search by Player Number (1..N) with managed [TextEditingController] & [FocusNode]
-/// 4. Eliminated Players Log, "إعادة الليدر الآلي" button, & End-of-Game Full Reveal sheet
 class VerificationVaultView extends StatefulWidget {
   const VerificationVaultView({
     super.key,
@@ -229,7 +222,6 @@ class _VerificationVaultViewState extends State<VerificationVaultView> {
                     ],
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  // Exact 2:3 Portrait Card Container constrained to 62% screen height
                   Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
@@ -366,94 +358,96 @@ class _VerificationVaultViewState extends State<VerificationVaultView> {
                           .revealedEliminatedPlayers
                           .contains(playerNum);
 
-                      return Container(
-                        height: AppSpacing.rosterItemHeight,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        color: AppColors.charcoalCardTier1,
-                        child: Row(
-                          children: [
-                            Container(
-                              width: AppSpacing.avatarSize,
-                              height: AppSpacing.avatarSize,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.obsidianCanvas,
-                                border: Border.all(
-                                  color: wasEliminated
-                                      ? AppColors.deceasedRing
-                                      : factionColor,
-                                  width: 1.5,
+                      return RepaintBoundary(
+                        key: ValueKey<int>(playerNum),
+                        child: Container(
+                          height: AppSpacing.rosterItemHeight,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
+                          color: AppColors.charcoalCardTier1,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: AppSpacing.avatarSize,
+                                height: AppSpacing.avatarSize,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: AppColors.obsidianCanvas,
+                                  border: Border.all(
+                                    color: wasEliminated
+                                        ? AppColors.deceasedRing
+                                        : factionColor,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  '$playerNum',
+                                  style: AppTypography.labelLarge.copyWith(
+                                    color: AppColors.pureWhite,
+                                  ),
                                 ),
                               ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                '$playerNum',
-                                style: AppTypography.labelLarge.copyWith(
-                                  color: AppColors.pureWhite,
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'اللاعب رقم $playerNum',
+                                      style: AppTypography.headlineSmall,
+                                    ),
+                                    Text(
+                                      role.description,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.labelSmall,
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'اللاعب رقم $playerNum',
-                                    style: AppTypography.headlineSmall,
+                              if (wasEliminated)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: AppSpacing.sm,
                                   ),
-                                  Text(
-                                    role.description,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTypography.labelSmall,
+                                  child: Text(
+                                    'مطرود',
+                                    style: AppTypography.labelSmall.copyWith(
+                                      color: AppColors.mutedSlateSilver,
+                                    ),
                                   ),
-                                ],
-                              ),
-                            ),
-                            if (wasEliminated)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: AppSpacing.sm,
+                                ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm + 2,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: factionColor.withValues(alpha: 0.14),
+                                  borderRadius: AppRadius.baseAll,
+                                  border: Border.all(
+                                    color: factionColor.withValues(alpha: 0.7),
+                                  ),
                                 ),
                                 child: Text(
-                                  'مطرود',
-                                  style: AppTypography.labelSmall.copyWith(
-                                    color: AppColors.mutedSlateSilver,
+                                  role.title,
+                                  style: AppTypography.labelMedium.copyWith(
+                                    color: factionColor,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.sm + 2,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: factionColor.withValues(alpha: 0.14),
-                                borderRadius: AppRadius.baseAll,
-                                border: Border.all(
-                                  color: factionColor.withValues(alpha: 0.7),
-                                ),
-                              ),
-                              child: Text(
-                                role.title,
-                                style: AppTypography.labelMedium.copyWith(
-                                  color: factionColor,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       );
                     },
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                // Instant Rematch CTA inside the End-of-Game Full Reveal sheet
                 SizedBox(
                   height: 52,
                   child: ElevatedButton.icon(
@@ -483,17 +477,11 @@ class _VerificationVaultViewState extends State<VerificationVaultView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Isolated Live Faction Balance Bar
               const _LiveFactionBalanceSection(),
-
               const SizedBox(height: AppSpacing.md),
-
-              // 2. Isolated Automatic Win-Condition Banner
               _WinConditionBannerSection(
                 onInstantRematch: widget.onInstantRematch,
               ),
-
-              // 3. Suspense Search Box by Player Number
               BlocSelector<GameCubit, GameState, int>(
                 selector: (GameState state) => state.playerCount,
                 builder: (BuildContext context, int playerCount) {
@@ -581,15 +569,9 @@ class _VerificationVaultViewState extends State<VerificationVaultView> {
                   );
                 },
               ),
-
               const SizedBox(height: AppSpacing.lg),
-
-              // 4. Isolated Verified Eliminated Players Log
               const _EliminatedPlayersLogSection(),
-
               const SizedBox(height: AppSpacing.lg),
-
-              // 5. Night Moderator Replay, End-of-Game Full Reveal & Instant Rematch Controls
               SizedBox(
                 height: 50,
                 child: OutlinedButton.icon(
@@ -670,7 +652,7 @@ class _LiveFactionBalanceSection extends StatelessWidget {
         aliveCitizensCount: state.aliveCitizensCount,
       ),
       builder: (BuildContext context, data) {
-        return _LiveFactionBalanceBar(
+        return LiveFactionBalanceBar(
           aliveMafiaCount: data.aliveMafiaCount,
           aliveCitizensCount: data.aliveCitizensCount,
         );
@@ -696,7 +678,7 @@ class _WinConditionBannerSection extends StatelessWidget {
         if (data.isMafiaVictory) {
           return Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: _WinConditionBanner(
+            child: WinConditionBanner(
               isMafiaVictory: true,
               title: 'سيطرت المافيا على المدينة! انتهت الجولة',
               subtitle: 'تساوى عدد المافيا الأحياء مع الصالحين',
@@ -707,7 +689,7 @@ class _WinConditionBannerSection extends StatelessWidget {
         if (data.isCitizensVictory) {
           return Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: _WinConditionBanner(
+            child: WinConditionBanner(
               isMafiaVictory: false,
               title: 'انتصر الصالحون! تم القضاء على جميع أفراد المافيا',
               subtitle:
@@ -777,56 +759,16 @@ class _EliminatedPlayersLogSection extends StatelessWidget {
                     if (role == null) {
                       return const SizedBox.shrink();
                     }
-                    final bool isMafia = role.team == RoleTeam.mafia;
-                    final Color factionColor = isMafia
-                        ? AppColors.syndicateCrimson
-                        : AppColors.citizensTeam;
 
-                    return InkWell(
+                    return EliminatedPlayerChip(
                       key: ValueKey<int>(playerNum),
+                      playerNum: playerNum,
+                      role: role,
                       onTap: () =>
                           _VerificationVaultViewState._showPlayerRoleModal(
                         context: context,
                         playerNumber: playerNum,
                         role: role,
-                      ),
-                      borderRadius: AppRadius.baseAll,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm + 4,
-                          vertical: AppSpacing.sm,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.charcoalCardTier1,
-                          borderRadius: AppRadius.baseAll,
-                          border: Border.all(
-                            color: factionColor.withValues(alpha: 0.65),
-                            width: AppElevation.borderWidth,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'لاعب #$playerNum',
-                              style: AppTypography.labelLarge,
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            Text(
-                              '•',
-                              style: AppTypography.labelMedium.copyWith(
-                                color: AppColors.mutedSlateSilver,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.xs),
-                            Text(
-                              role.title,
-                              style: AppTypography.labelLarge.copyWith(
-                                color: factionColor,
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
                     );
                   }).toList(),
@@ -835,193 +777,6 @@ class _EliminatedPlayersLogSection extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// Tier 1 (`#161616` with `1px` `#262626` border) split status card
-/// displaying real-time surviving counts for Mafia and Citizens.
-class _LiveFactionBalanceBar extends StatelessWidget {
-  const _LiveFactionBalanceBar({
-    required this.aliveMafiaCount,
-    required this.aliveCitizensCount,
-  });
-
-  final int aliveMafiaCount;
-  final int aliveCitizensCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm + AppSpacing.xs,
-      ),
-      decoration: AppElevation.tier1RestingCard(radius: AppRadius.lg),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            // Right side in RTL (Crimson accent #D90429): "المافيا الأحياء: {aliveMafiaCount}"
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: AppColors.syndicateCrimson,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Flexible(
-                    child: Text(
-                      'المافيا الأحياء: $aliveMafiaCount',
-                      style: AppTypography.labelLarge.copyWith(
-                        color: AppColors.syndicateCrimson,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const VerticalDivider(
-              color: AppColors.borderResting,
-              thickness: AppElevation.borderWidth,
-              width: AppSpacing.lg,
-            ),
-            // Left side in RTL (Crisp White #FFFFFF): "الصالحون الأحياء: {aliveCitizensCount}"
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: AppColors.pureWhite,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Flexible(
-                    child: Text(
-                      'الصالحون الأحياء: $aliveCitizensCount',
-                      style: AppTypography.labelLarge.copyWith(
-                        color: AppColors.pureWhite,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Dramatic Win-Condition Alert Banner with Instant Rematch CTA.
-class _WinConditionBanner extends StatelessWidget {
-  const _WinConditionBanner({
-    required this.isMafiaVictory,
-    required this.title,
-    required this.subtitle,
-    required this.onInstantRematch,
-  });
-
-  final bool isMafiaVictory;
-  final String title;
-  final String subtitle;
-  final VoidCallback onInstantRematch;
-
-  static const Color _emeraldAccent = Color(0xFF2EC4B6);
-
-  @override
-  Widget build(BuildContext context) {
-    final Color borderColor =
-        isMafiaVictory ? AppColors.syndicateCrimson : _emeraldAccent;
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.charcoalCardTier2,
-        borderRadius: AppRadius.xlAll,
-        border: Border.all(
-          color: borderColor,
-          width: AppElevation.borderWidth,
-        ),
-        boxShadow: isMafiaVictory
-            ? const [AppElevation.activeCardGlow]
-            : [
-                BoxShadow(
-                  color: _emeraldAccent.withValues(alpha: 0.22),
-                  blurRadius: 16.0,
-                ),
-              ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: borderColor.withValues(alpha: 0.16),
-                  border: Border.all(
-                    color: borderColor,
-                    width: 1.5,
-                  ),
-                ),
-                child: Icon(
-                  isMafiaVictory
-                      ? Icons.local_fire_department_rounded
-                      : Icons.emoji_events_outlined,
-                  color: borderColor,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTypography.headlineSmall.copyWith(
-                        color: AppColors.pureWhite,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: AppTypography.bodySmall.copyWith(
-                        color: isMafiaVictory
-                            ? AppColors.primary
-                            : AppColors.pureWhite.withValues(alpha: 0.85),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            height: 50,
-            child: ElevatedButton.icon(
-              onPressed: onInstantRematch,
-              icon: const Icon(Icons.replay_rounded, size: 20),
-              label: const Text('جولة جديدة (إعادة خلط فورية)'),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

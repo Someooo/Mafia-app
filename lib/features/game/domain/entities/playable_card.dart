@@ -1,13 +1,11 @@
 import 'game_role.dart';
 
-/// Lifecycle state of an individual dealt card on the play grid.
 enum CardRevealStatus {
   hidden,
   revealed,
   claimed,
 }
 
-/// Pure-Dart domain entity representing an individual card instance dealt into the play grid.
 class PlayableCard {
   const PlayableCard({
     required this.id,
@@ -21,8 +19,6 @@ class PlayableCard {
   final int index;
   final GameRole role;
   final CardRevealStatus status;
-
-  /// The 1-based player number who claimed this card during the sequential deal.
   final int? assignedPlayerNumber;
 
   bool get isHidden => status == CardRevealStatus.hidden;

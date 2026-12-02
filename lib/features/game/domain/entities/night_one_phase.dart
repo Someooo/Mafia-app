@@ -1,7 +1,5 @@
 import 'game_role.dart';
 
-/// Pure-Dart domain enum defining the phases of the automated Night-1 Moderator,
-/// starting in a manual [standby] state so players can place the phone on the table first.
 enum NightOnePhase {
   standby(
     stepNumber: 0,
@@ -82,7 +80,6 @@ enum NightOnePhase {
   bool get isActiveCountdownPhase =>
       this != NightOnePhase.standby && this != NightOnePhase.completed;
 
-  /// The 4 timed audio phases of Night 1.
   static const List<NightOnePhase> activePhases = <NightOnePhase>[
     everyoneSleep,
     mafiaWake,

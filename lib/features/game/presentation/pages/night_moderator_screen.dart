@@ -6,17 +6,8 @@ import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../cubit/night_moderator_cubit.dart';
 import '../cubit/night_moderator_state.dart';
+import '../widgets/night_moderator_widgets.dart';
 
-/// Automated Night-1 Audio & Visual Moderator Screen ("الليدر الآلي — الليلة الأولى").
-///
-/// Performance-engineered:
-/// - The outer [BlocConsumer] only rebuilds when [NightOnePhase] changes (`buildWhen`),
-///   never on 1-second timer ticks.
-/// - The 1-second countdown (`remainingSeconds`) is isolated inside a dedicated
-///   [BlocSelector] widget (`_NightCountdownSecondsText`), preventing rebuilds
-///   of the pulsing aura, Arabic instruction dossier, progress dots, or action buttons.
-/// - Animated pulsing crimson aura and countdown ring are isolated inside
-///   [RepaintBoundary] layers for 60–120 FPS rendering.
 class NightModeratorScreen extends StatelessWidget {
   const NightModeratorScreen({
     super.key,
@@ -24,11 +15,7 @@ class NightModeratorScreen extends StatelessWidget {
     this.audioPlayer,
   });
 
-  /// Callback invoked when the Night Moderator finishes or is skipped.
-  /// If null, pops the current route with `Navigator.of(context).maybePop()`.
   final VoidCallback? onCompleted;
-
-  /// Optional custom [NightAudioPlayer] for testing.
   final NightAudioPlayer? audioPlayer;
 
   @override
@@ -97,7 +84,6 @@ class _NightModeratorViewState extends State<_NightModeratorView>
           _handleCompleted();
         }
       },
-      // Rebuild outer tree ONLY when the phase changes, NOT on 1-second timer ticks!
       buildWhen: (NightModeratorState previous, NightModeratorState current) =>
           previous.phase != current.phase,
       builder: (BuildContext context, NightModeratorState state) {
@@ -105,7 +91,7 @@ class _NightModeratorViewState extends State<_NightModeratorView>
         final NightOnePhase phase = state.phase;
 
         if (phase == NightOnePhase.standby) {
-          return _StandbyReadyContent(
+          return NightStandbyReadyContent(
             onStartNight: cubit.startNightSequence,
             onSkipToVault: cubit.skipNightModerator,
           );
@@ -120,7 +106,6 @@ class _NightModeratorViewState extends State<_NightModeratorView>
         return Stack(
           fit: StackFit.expand,
           children: [
-            // Isolated GPU RepaintBoundary for the Pulsing Crimson Aura
             RepaintBoundary(
               child: AnimatedBuilder(
                 animation: _pulseAnimation,
@@ -149,13 +134,10 @@ class _NightModeratorViewState extends State<_NightModeratorView>
                 },
               ),
             ),
-
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Isolated Top 2px countdown gauge
-                _NightTopLinearGauge(isMafiaWake: isMafiaWake),
-
+                NightTopLinearGauge(isMafiaWake: isMafiaWake),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(
@@ -168,7 +150,6 @@ class _NightModeratorViewState extends State<_NightModeratorView>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // Top Phase Stepper Header
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -229,10 +210,7 @@ class _NightModeratorViewState extends State<_NightModeratorView>
                                 ),
                               ],
                             ),
-
                             const SizedBox(height: AppSpacing.xl),
-
-                            // Centerpiece Pulsing Countdown Ring & Phase Icon
                             Center(
                               child: RepaintBoundary(
                                 child: AnimatedBuilder(
@@ -275,7 +253,7 @@ class _NightModeratorViewState extends State<_NightModeratorView>
                                   child: Stack(
                                     alignment: Alignment.center,
                                     children: [
-                                      _NightCircularProgressRing(
+                                      NightCircularProgressRing(
                                         isMafiaWake: isMafiaWake,
                                         activeAccent: activeAccent,
                                       ),
@@ -292,7 +270,7 @@ class _NightModeratorViewState extends State<_NightModeratorView>
                                           const SizedBox(
                                             height: AppSpacing.xs,
                                           ),
-                                          const _NightCountdownSecondsText(),
+                                          const NightCountdownSecondsText(),
                                           Text(
                                             'ثانية',
                                             style: AppTypography.labelSmall,
@@ -304,10 +282,7 @@ class _NightModeratorViewState extends State<_NightModeratorView>
                                 ),
                               ),
                             ),
-
                             const SizedBox(height: AppSpacing.xl),
-
-                            // Phase Title & Main Instruction Dossier Card
                             Container(
                               padding: const EdgeInsets.all(AppSpacing.lg),
                               decoration: isMafiaWake
@@ -341,10 +316,7 @@ class _NightModeratorViewState extends State<_NightModeratorView>
                                 ],
                               ),
                             ),
-
                             const SizedBox(height: AppSpacing.lg),
-
-                            // 4-Step Progress Dots
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: NightOnePhase.activePhases.map(
@@ -371,13 +343,7 @@ class _NightModeratorViewState extends State<_NightModeratorView>
                                 },
                               ).toList(),
                             ),
-
                             const SizedBox(height: AppSpacing.xl),
-
-                            // Active Moderator Action Controls:
-                            // 1. "إعادة الصوت" (replayCurrentPhaseAudio)
-                            // 2. "إعادة من البداية" (restartNightModerator)
-                            // 3. "تخطي" (skipNightModerator)
                             Row(
                               children: [
                                 Expanded(
@@ -449,182 +415,5 @@ class _NightModeratorViewState extends State<_NightModeratorView>
       case NightOnePhase.completed:
         return Icons.wb_sunny_outlined;
     }
-  }
-}
-
-/// Dedicated [BlocSelector] widget for the 1-second countdown text (`remainingSeconds`).
-/// Only this leaf Text widget rebuilds on each second tick.
-class _NightCountdownSecondsText extends StatelessWidget {
-  const _NightCountdownSecondsText();
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocSelector<NightModeratorCubit, NightModeratorState, int>(
-      selector: (NightModeratorState state) => state.remainingSeconds,
-      builder: (BuildContext context, int remainingSeconds) {
-        return Text(
-          '$remainingSeconds',
-          style: AppTypography.displayLarge.copyWith(
-            color: AppColors.pureWhite,
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Dedicated [BlocSelector] widget for the circular progress ring.
-class _NightCircularProgressRing extends StatelessWidget {
-  const _NightCircularProgressRing({
-    required this.isMafiaWake,
-    required this.activeAccent,
-  });
-
-  final bool isMafiaWake;
-  final Color activeAccent;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocSelector<NightModeratorCubit, NightModeratorState, double>(
-      selector: (NightModeratorState state) => state.phaseProgress,
-      builder: (BuildContext context, double phaseProgress) {
-        return SizedBox(
-          width: 148,
-          height: 148,
-          child: CircularProgressIndicator(
-            value: phaseProgress,
-            strokeWidth: 4,
-            backgroundColor: AppColors.charcoalCardTier1,
-            valueColor: AlwaysStoppedAnimation<Color>(
-              isMafiaWake ? AppColors.syndicateCrimson : activeAccent,
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Dedicated [BlocSelector] widget for the top 2px progress bar.
-class _NightTopLinearGauge extends StatelessWidget {
-  const _NightTopLinearGauge({required this.isMafiaWake});
-
-  final bool isMafiaWake;
-
-  @override
-  Widget build(BuildContext context) {
-    return BlocSelector<NightModeratorCubit, NightModeratorState, double>(
-      selector: (NightModeratorState state) => state.phaseProgress,
-      builder: (BuildContext context, double phaseProgress) {
-        return LinearProgressIndicator(
-          value: phaseProgress,
-          minHeight: AppSpacing.countdownGaugeHeight,
-          backgroundColor: AppColors.charcoalCardTier2,
-          valueColor: AlwaysStoppedAnimation<Color>(
-            isMafiaWake ? AppColors.syndicateCrimson : AppColors.pureWhite,
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Calm, focused Standby / Ready View rendered when `phase == NightOnePhase.standby`.
-/// Allows players to set the phone in the center of the table before starting the voiceover.
-class _StandbyReadyContent extends StatelessWidget {
-  const _StandbyReadyContent({
-    required this.onStartNight,
-    required this.onSkipToVault,
-  });
-
-  final VoidCallback onStartNight;
-  final VoidCallback onSkipToVault;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.margin,
-          vertical: AppSpacing.lg,
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            decoration: AppElevation.tier1RestingCard(radius: AppRadius.xl),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Crimson Microphone / Sound-Wave Icon Badge
-                Center(
-                  child: Container(
-                    width: 84,
-                    height: 84,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.crimsonOverlay,
-                      border: Border.all(
-                        color: AppColors.syndicateCrimson,
-                        width: 1.5,
-                      ),
-                      boxShadow: const [AppElevation.activeCardGlow],
-                    ),
-                    child: const Icon(
-                      Icons.graphic_eq_rounded,
-                      size: 40,
-                      color: AppColors.syndicateCrimson,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-
-                // Standby Title
-                Text(
-                  'اكتمل توزيع الأدوار بنجاح',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.headlineMedium.copyWith(
-                    color: AppColors.pureWhite,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-
-                // Standby Subtitle
-                Text(
-                  'ضع الهاتف في منتصف الطاولة، وعندما يكون الجميع جاهزاً اضغط لبدء الليلة الأولى',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.bodyLarge.copyWith(
-                    color: AppColors.mutedSlateSilver,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-
-                // Primary Large Crimson CTA Button: "بدء الليلة الأولى"
-                SizedBox(
-                  height: 54,
-                  child: ElevatedButton.icon(
-                    onPressed: onStartNight,
-                    icon: const Icon(Icons.play_arrow_rounded, size: 24),
-                    label: const Text('بدء الليلة الأولى'),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-
-                // Secondary Subtle Button: "تخطي والانتقال لخزنة التحقق"
-                SizedBox(
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    onPressed: onSkipToVault,
-                    icon: const Icon(Icons.skip_next_rounded, size: 20),
-                    label: const Text('تخطي والانتقال لخزنة التحقق'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
