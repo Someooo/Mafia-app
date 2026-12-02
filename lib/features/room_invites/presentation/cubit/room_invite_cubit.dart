@@ -21,7 +21,7 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
   StreamSubscription<List<RoomInvite>>? _incomingSubscription;
   StreamSubscription<Set<String>>? _sentSubscription;
   String? _watchedReceiverUid;
-  String? _watchedRoomId;
+  String? _watchedSentKey;
 
   void startListening(String receiverUid) {
     final String trimmed = receiverUid.trim();
@@ -63,15 +63,28 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
     startListening(receiverUid);
   }
 
-  void startWatchingRoomSentInvites(String roomId) {
-    final String trimmed = roomId.trim();
-    if (isClosed || trimmed.isEmpty || _watchedRoomId == trimmed) {
+  void startWatchingRoomSentInvites({
+    required String roomId,
+    required String senderUid,
+  }) {
+    final String trimmedRoomId = roomId.trim();
+    final String trimmedSenderUid = senderUid.trim();
+    final String key = '${trimmedRoomId}_$trimmedSenderUid';
+    if (isClosed ||
+        trimmedRoomId.isEmpty ||
+        trimmedSenderUid.isEmpty ||
+        _watchedSentKey == key) {
       return;
     }
-    _watchedRoomId = trimmed;
+    _watchedSentKey = key;
 
     _sentSubscription?.cancel();
-    _sentSubscription = _repository.watchSentPendingInviteUids(trimmed).listen(
+    _sentSubscription = _repository
+        .watchSentPendingInviteUids(
+      roomId: trimmedRoomId,
+      senderUid: trimmedSenderUid,
+    )
+        .listen(
       (Set<String> uids) {
         if (isClosed) {
           return;
@@ -98,7 +111,7 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
   }
 
   void stopWatchingRoomSentInvites() {
-    _watchedRoomId = null;
+    _watchedSentKey = null;
     _sentSubscription?.cancel();
     _sentSubscription = null;
     if (!isClosed) {

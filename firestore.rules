@@ -38,13 +38,16 @@ service cloud.firestore {
 
     match /room_invites/{inviteId} {
       allow read: if isAuthenticated() &&
-        (resource.data.senderUid == request.auth.uid ||
-         resource.data.receiverUid == request.auth.uid);
+        (resource == null ||
+         resource.data.senderUid == request.auth.uid ||
+         resource.data.receiverUid == request.auth.uid ||
+         isRoomHost(resource.data.roomId));
       allow create: if isAuthenticated() &&
         request.auth.uid == request.resource.data.senderUid;
       allow update, delete: if isAuthenticated() &&
         (resource.data.senderUid == request.auth.uid ||
-         resource.data.receiverUid == request.auth.uid);
+         resource.data.receiverUid == request.auth.uid ||
+         isRoomHost(resource.data.roomId));
     }
 
     match /rooms/{roomId} {

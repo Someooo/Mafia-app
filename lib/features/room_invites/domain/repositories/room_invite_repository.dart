@@ -17,5 +17,8 @@ abstract class RoomInviteRepository {
 
   Stream<List<RoomInvite>> watchIncomingRoomInvites(String receiverUid);
 
-  Stream<Set<String>> watchSentPendingInviteUids(String roomId);
+  Stream<Set<String>> watchSentPendingInviteUids({
+    required String roomId,
+    required String senderUid,
+  });
 }

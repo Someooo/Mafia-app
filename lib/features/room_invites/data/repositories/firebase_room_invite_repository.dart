@@ -26,6 +26,13 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
     }
   }
 
+  static String buildInviteId({
+    required String roomId,
+    required String receiverUid,
+  }) {
+    return '${roomId.trim()}_${receiverUid.trim()}';
+  }
+
   static DateTime parseTimestamp(Object? raw) {
     if (raw is Timestamp) {
       return raw.toDate();
@@ -96,6 +103,19 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
     return Set<String>.unmodifiable(uids);
   }
 
+  static bool hasActivePendingInvite({
+    required Iterable<RoomInvite> existingInvites,
+    required String roomId,
+    required String receiverUid,
+  }) {
+    return existingInvites.any(
+      (RoomInvite invite) =>
+          invite.roomId == roomId &&
+          invite.receiverUid == receiverUid &&
+          invite.status == RoomInviteStatus.pending,
+    );
+  }
+
   static RoomInviteException mapStreamError(Object error) {
     if (error is RoomInviteException) {
       return error;
@@ -137,7 +157,7 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
       (RoomParticipant p) => p.uid == receiverUid,
     );
     if (alreadyInRoom) {
-      throw const RoomInviteException('هذا الصديق موجود في الغرفة بالفعل');
+      throw const RoomInviteException('اللاعب موجود في الغرفة بالفعل');
     }
 
     final FirebaseFirestore? firestore = _resolveFirestore();
@@ -145,32 +165,36 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
       throw const RoomInviteException('لا يتوفر اتصال بالخادم حالياً');
     }
 
-    final CollectionReference<Map<String, dynamic>> invitesRef =
-        firestore.collection('room_invites');
-
-    final QuerySnapshot<Map<String, dynamic>> sentSnapshot =
-        await invitesRef.where('senderUid', isEqualTo: senderUid).get();
-
-    final bool hasDuplicatePending = sentSnapshot.docs.any(
-      (QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-        final RoomInvite invite = mapDocumentToInvite(doc.id, doc.data());
-        return invite.roomId == roomId &&
-            invite.receiverUid == receiverUid &&
-            invite.status == RoomInviteStatus.pending;
-      },
+    final String inviteId = buildInviteId(
+      roomId: roomId,
+      receiverUid: receiverUid,
     );
+    final DocumentReference<Map<String, dynamic>> docRef =
+        firestore.collection('room_invites').doc(inviteId);
 
-    if (hasDuplicatePending) {
-      throw const RoomInviteException('تم إرسال دعوة لهذا الصديق مسبقاً');
-    }
+    try {
+      final DocumentSnapshot<Map<String, dynamic>> existingDoc =
+          await docRef.get();
+      final Map<String, dynamic>? existingData = existingDoc.data();
+      if (existingDoc.exists && existingData != null) {
+        final RoomInvite existingInvite =
+            mapDocumentToInvite(existingDoc.id, existingData);
+        if (existingInvite.status == RoomInviteStatus.pending) {
+          throw const RoomInviteException(
+            'تم إرسال دعوة معلقة لهذا اللاعب بالفعل',
+          );
+        }
+      }
+    } on RoomInviteException {
+      rethrow;
+    } catch (_) {}
 
     final String senderName =
         sender.displayName.trim().isNotEmpty ? sender.displayName.trim() : 'لاعب';
     final String senderTag =
         sender.playerTag.trim().isNotEmpty ? sender.playerTag.trim() : 'MAF000';
-    final String inviteId = '${roomId}_$receiverUid';
 
-    await invitesRef.doc(inviteId).set(<String, dynamic>{
+    await docRef.set(<String, dynamic>{
       'inviteId': inviteId,
       'roomId': roomId,
       'roomCode': roomCode,
@@ -232,15 +256,22 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
   }
 
   @override
-  Stream<Set<String>> watchSentPendingInviteUids(String roomId) {
+  Stream<Set<String>> watchSentPendingInviteUids({
+    required String roomId,
+    required String senderUid,
+  }) {
     final FirebaseFirestore? firestore = _resolveFirestore();
     final String trimmedRoomId = roomId.trim();
-    if (firestore == null || trimmedRoomId.isEmpty) {
+    final String trimmedSenderUid = senderUid.trim();
+    if (firestore == null ||
+        trimmedRoomId.isEmpty ||
+        trimmedSenderUid.isEmpty) {
       return Stream<Set<String>>.value(const <String>{});
     }
 
     return firestore
         .collection('room_invites')
+        .where('senderUid', isEqualTo: trimmedSenderUid)
         .where('roomId', isEqualTo: trimmedRoomId)
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snapshot) {

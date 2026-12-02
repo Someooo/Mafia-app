@@ -29,12 +29,17 @@ import '../room/room_cubit_test.dart';
 class FakeRoomInviteRepository implements RoomInviteRepository {
   FakeRoomInviteRepository({this.failSendWith});
 
-  final List<RoomInvite> _invites = <RoomInvite>[];
+  final Map<String, RoomInvite> _invitesById = <String, RoomInvite>{};
+  int _timestampTick = 0;
   String? failSendWith;
+  String? lastWatchedSentSenderUid;
   final StreamController<List<RoomInvite>> _incomingController =
       StreamController<List<RoomInvite>>.broadcast();
   final StreamController<Set<String>> _sentUidsController =
       StreamController<Set<String>>.broadcast();
+
+  List<RoomInvite> get allInvites =>
+      List<RoomInvite>.unmodifiable(_invitesById.values);
 
   void emitIncomingError(Object error) {
     if (!_incomingController.isClosed) {
@@ -42,9 +47,25 @@ class FakeRoomInviteRepository implements RoomInviteRepository {
     }
   }
 
-  void _emitUpdates(String receiverUid, String roomId) {
+  Future<void> expireInvitesOnLeave({
+    required String roomId,
+    required String uid,
+  }) async {
+    final String inviteId = FirebaseRoomInviteRepository.buildInviteId(
+      roomId: roomId,
+      receiverUid: uid,
+    );
+    final RoomInvite? existing = _invitesById[inviteId];
+    if (existing != null) {
+      _invitesById[inviteId] =
+          existing.copyWith(status: RoomInviteStatus.expired);
+      _emitUpdates(uid, roomId, existing.senderUid);
+    }
+  }
+
+  void _emitUpdates(String receiverUid, String roomId, String senderUid) {
     if (!_incomingController.isClosed) {
-      final List<RoomInvite> forReceiver = _invites
+      final List<RoomInvite> forReceiver = _invitesById.values
           .where((RoomInvite inv) => inv.receiverUid == receiverUid)
           .toList(growable: false);
       _incomingController.add(
@@ -52,8 +73,11 @@ class FakeRoomInviteRepository implements RoomInviteRepository {
       );
     }
     if (!_sentUidsController.isClosed) {
-      final List<RoomInvite> forRoom = _invites
-          .where((RoomInvite inv) => inv.roomId == roomId)
+      final List<RoomInvite> forRoom = _invitesById.values
+          .where(
+            (RoomInvite inv) =>
+                inv.roomId == roomId && inv.senderUid == senderUid,
+          )
           .toList(growable: false);
       _sentUidsController.add(
         FirebaseRoomInviteRepository.extractPendingReceiverUids(forRoom),
@@ -76,21 +100,23 @@ class FakeRoomInviteRepository implements RoomInviteRepository {
     }
 
     if (room.participants.any((RoomParticipant p) => p.uid == friend.uid)) {
-      throw const RoomInviteException('هذا الصديق موجود في الغرفة بالفعل');
+      throw const RoomInviteException('اللاعب موجود في الغرفة بالفعل');
     }
 
-    final bool duplicate = _invites.any(
-      (RoomInvite inv) =>
-          inv.roomId == room.roomId &&
-          inv.receiverUid == friend.uid &&
-          inv.status == RoomInviteStatus.pending,
+    final String inviteId = FirebaseRoomInviteRepository.buildInviteId(
+      roomId: room.roomId,
+      receiverUid: friend.uid,
     );
-    if (duplicate) {
-      throw const RoomInviteException('تم إرسال دعوة لهذا الصديق مسبقاً');
+    final RoomInvite? existing = _invitesById[inviteId];
+    if (existing != null && existing.status == RoomInviteStatus.pending) {
+      throw const RoomInviteException(
+        'تم إرسال دعوة معلقة لهذا اللاعب بالفعل',
+      );
     }
 
+    _timestampTick++;
     final RoomInvite created = RoomInvite(
-      inviteId: '${room.roomId}_${friend.uid}',
+      inviteId: inviteId,
       roomId: room.roomId,
       roomCode: room.roomCode,
       senderUid: sender.uid,
@@ -98,10 +124,10 @@ class FakeRoomInviteRepository implements RoomInviteRepository {
       senderTag: sender.playerTag,
       receiverUid: friend.uid,
       status: RoomInviteStatus.pending,
-      createdAt: DateTime.utc(2026, 11, 30),
+      createdAt: DateTime.utc(2026, 11, 30, 12, 0, _timestampTick),
     );
-    _invites.add(created);
-    _emitUpdates(friend.uid, room.roomId);
+    _invitesById[inviteId] = created;
+    _emitUpdates(friend.uid, room.roomId, sender.uid);
   }
 
   @override
@@ -109,16 +135,14 @@ class FakeRoomInviteRepository implements RoomInviteRepository {
     required String inviteId,
     required bool accept,
   }) async {
-    final int index =
-        _invites.indexWhere((RoomInvite inv) => inv.inviteId == inviteId);
-    if (index == -1) {
+    final RoomInvite? existing = _invitesById[inviteId];
+    if (existing == null) {
       return;
     }
-    final RoomInvite existing = _invites[index];
-    _invites[index] = existing.copyWith(
+    _invitesById[inviteId] = existing.copyWith(
       status: accept ? RoomInviteStatus.accepted : RoomInviteStatus.declined,
     );
-    _emitUpdates(existing.receiverUid, existing.roomId);
+    _emitUpdates(existing.receiverUid, existing.roomId, existing.senderUid);
   }
 
   @override
@@ -127,7 +151,11 @@ class FakeRoomInviteRepository implements RoomInviteRepository {
   }
 
   @override
-  Stream<Set<String>> watchSentPendingInviteUids(String roomId) {
+  Stream<Set<String>> watchSentPendingInviteUids({
+    required String roomId,
+    required String senderUid,
+  }) {
+    lastWatchedSentSenderUid = senderUid;
     return _sentUidsController.stream;
   }
 
@@ -285,6 +313,30 @@ void main() {
         final Set<String> pendingUids =
             FirebaseRoomInviteRepository.extractPendingReceiverUids(raw);
         expect(pendingUids, equals(<String>{'u_me'}));
+
+        expect(
+          FirebaseRoomInviteRepository.hasActivePendingInvite(
+            existingInvites: raw,
+            roomId: 'room_1',
+            receiverUid: 'u_me',
+          ),
+          isTrue,
+        );
+        expect(
+          FirebaseRoomInviteRepository.hasActivePendingInvite(
+            existingInvites: raw,
+            roomId: 'room_2',
+            receiverUid: 'u_me',
+          ),
+          isFalse,
+        );
+        expect(
+          FirebaseRoomInviteRepository.buildInviteId(
+            roomId: 'room_1',
+            receiverUid: 'u_me',
+          ),
+          'room_1_u_me',
+        );
       },
     );
 
@@ -312,7 +364,11 @@ void main() {
         final GameRoom? room = await hostRoomCubit.createRoom(host: hostProfile);
         expect(room, isNotNull);
 
-        hostInviteCubit.startWatchingRoomSentInvites(room!.roomId);
+        hostInviteCubit.startWatchingRoomSentInvites(
+          roomId: room!.roomId,
+          senderUid: hostProfile.uid,
+        );
+        expect(inviteRepo.lastWatchedSentSenderUid, hostProfile.uid);
 
         final bool firstSend = await hostInviteCubit.sendInvite(
           room: room,
@@ -337,7 +393,7 @@ void main() {
         expect(duplicateSend, isFalse);
         expect(
           hostInviteCubit.state.errorMessage,
-          'تم إرسال دعوة لهذا الصديق مسبقاً',
+          'تم إرسال دعوة معلقة لهذا اللاعب بالفعل',
         );
 
         final FriendEntry hostAsFriend = FriendEntry(
@@ -355,11 +411,190 @@ void main() {
         expect(alreadyInRoomSend, isFalse);
         expect(
           hostInviteCubit.state.errorMessage,
-          'هذا الصديق موجود في الغرفة بالفعل',
+          'اللاعب موجود في الغرفة بالفعل',
         );
 
         await hostInviteCubit.close();
         await hostRoomCubit.close();
+        await inviteRepo.dispose();
+        await roomRepo.dispose();
+      },
+    );
+
+    test(
+      're-inviting a friend succeeds seamlessly after they join via invite and leave the room',
+      () async {
+        final FakeRoomInviteRepository inviteRepo = FakeRoomInviteRepository();
+        final FakeRoomRepository roomRepo = FakeRoomRepository(
+          onParticipantLeft: (String roomId, String uid) =>
+              inviteRepo.expireInvitesOnLeave(roomId: roomId, uid: uid),
+        );
+        final RoomCubit hostRoomCubit = RoomCubit(repository: roomRepo);
+        final RoomCubit friendRoomCubit = RoomCubit(repository: roomRepo);
+        final RoomInviteCubit hostInviteCubit =
+            RoomInviteCubit(repository: inviteRepo);
+        final RoomInviteCubit friendInviteCubit =
+            RoomInviteCubit(repository: inviteRepo);
+
+        final GameRoom? room = await hostRoomCubit.createRoom(host: hostProfile);
+        expect(room, isNotNull);
+
+        hostInviteCubit.startWatchingRoomSentInvites(
+          roomId: room!.roomId,
+          senderUid: hostProfile.uid,
+        );
+        expect(inviteRepo.lastWatchedSentSenderUid, hostProfile.uid);
+        friendInviteCubit.startListening(friendProfile.uid);
+
+        final bool initialSent = await hostInviteCubit.sendInvite(
+          room: hostRoomCubit.state.room!,
+          sender: hostProfile,
+          friend: friendEntry,
+        );
+        expect(initialSent, isTrue);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(friendInviteCubit.state.incomingInvites.length, 1);
+        final RoomInvite firstInvite = friendInviteCubit.state.activeTopInvite!;
+
+        final GameRoom? joinedRoom = await friendInviteCubit.acceptInvite(
+          invite: firstInvite,
+          currentProfile: friendProfile,
+          roomCubit: friendRoomCubit,
+        );
+        expect(joinedRoom, isNotNull);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(hostRoomCubit.state.room!.participants.length, 2);
+        expect(
+          hostInviteCubit.state.invitedFriendUids.contains(friendEntry.uid),
+          isFalse,
+        );
+
+        final bool blockedWhileInRoom = await hostInviteCubit.sendInvite(
+          room: hostRoomCubit.state.room!,
+          sender: hostProfile,
+          friend: friendEntry,
+        );
+        expect(blockedWhileInRoom, isFalse);
+        expect(
+          hostInviteCubit.state.errorMessage,
+          'اللاعب موجود في الغرفة بالفعل',
+        );
+
+        await friendRoomCubit.leaveCurrentRoom(uid: friendProfile.uid);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(hostRoomCubit.state.room!.participants.length, 1);
+        expect(
+          inviteRepo.allInvites.every(
+            (RoomInvite inv) => inv.status == RoomInviteStatus.expired,
+          ),
+          isTrue,
+        );
+        expect(
+          hostInviteCubit.state.invitedFriendUids.contains(friendEntry.uid),
+          isFalse,
+        );
+
+        final bool reInviteSent = await hostInviteCubit.sendInvite(
+          room: hostRoomCubit.state.room!,
+          sender: hostProfile,
+          friend: friendEntry,
+        );
+        expect(reInviteSent, isTrue);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(
+          hostInviteCubit.state.invitedFriendUids,
+          contains(friendEntry.uid),
+        );
+        expect(friendInviteCubit.state.incomingInvites.length, 1);
+        expect(
+          friendInviteCubit.state.activeTopInvite!.inviteId,
+          FirebaseRoomInviteRepository.buildInviteId(
+            roomId: room.roomId,
+            receiverUid: friendEntry.uid,
+          ),
+        );
+        expect(
+          friendInviteCubit.state.activeTopInvite!.status,
+          RoomInviteStatus.pending,
+        );
+        expect(inviteRepo.allInvites.length, 1);
+
+        final GameRoom? rejoinedRoom = await friendInviteCubit.acceptInvite(
+          invite: friendInviteCubit.state.activeTopInvite!,
+          currentProfile: friendProfile,
+          roomCubit: friendRoomCubit,
+        );
+        expect(rejoinedRoom, isNotNull);
+        expect(rejoinedRoom!.participants.length, 2);
+
+        await hostInviteCubit.close();
+        await friendInviteCubit.close();
+        await hostRoomCubit.close();
+        await friendRoomCubit.close();
+        await inviteRepo.dispose();
+        await roomRepo.dispose();
+      },
+    );
+
+    test(
+      'leaving a room expires any lingering pending invite so invitedFriendUids drops the player immediately',
+      () async {
+        final FakeRoomInviteRepository inviteRepo = FakeRoomInviteRepository();
+        final FakeRoomRepository roomRepo = FakeRoomRepository(
+          onParticipantLeft: (String roomId, String uid) =>
+              inviteRepo.expireInvitesOnLeave(roomId: roomId, uid: uid),
+        );
+        final RoomCubit hostRoomCubit = RoomCubit(repository: roomRepo);
+        final RoomCubit friendRoomCubit = RoomCubit(repository: roomRepo);
+        final RoomInviteCubit hostInviteCubit =
+            RoomInviteCubit(repository: inviteRepo);
+
+        final GameRoom? room = await hostRoomCubit.createRoom(host: hostProfile);
+        hostInviteCubit.startWatchingRoomSentInvites(
+          roomId: room!.roomId,
+          senderUid: hostProfile.uid,
+        );
+        expect(inviteRepo.lastWatchedSentSenderUid, hostProfile.uid);
+
+        await hostInviteCubit.sendInvite(
+          room: room,
+          sender: hostProfile,
+          friend: friendEntry,
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          hostInviteCubit.state.invitedFriendUids,
+          contains(friendEntry.uid),
+        );
+
+        await friendRoomCubit.joinByCode(
+          roomCode: room.roomCode,
+          player: friendProfile,
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        await friendRoomCubit.leaveCurrentRoom(uid: friendProfile.uid);
+        await Future<void>.delayed(Duration.zero);
+
+        expect(
+          hostInviteCubit.state.invitedFriendUids.contains(friendEntry.uid),
+          isFalse,
+        );
+
+        final bool freshInviteSent = await hostInviteCubit.sendInvite(
+          room: hostRoomCubit.state.room!,
+          sender: hostProfile,
+          friend: friendEntry,
+        );
+        expect(freshInviteSent, isTrue);
+
+        await hostInviteCubit.close();
+        await hostRoomCubit.close();
+        await friendRoomCubit.close();
         await inviteRepo.dispose();
         await roomRepo.dispose();
       },
@@ -480,10 +715,13 @@ void main() {
 
   group('RoomLobbyScreen & RoomInviteListenerOverlay Widget Tests', () {
     testWidgets(
-      'sending invite from RoomLobbyScreen starts FriendsCubit watch, updates row to تمت الدعوة, shows confirmation, and surfaces errors',
+      'sending invite from RoomLobbyScreen starts FriendsCubit watch, respects button priority after leave, and surfaces errors',
       (WidgetTester tester) async {
-        final FakeRoomRepository roomRepo = FakeRoomRepository();
         final FakeRoomInviteRepository inviteRepo = FakeRoomInviteRepository();
+        final FakeRoomRepository roomRepo = FakeRoomRepository(
+          onParticipantLeft: (String roomId, String uid) =>
+              inviteRepo.expireInvitesOnLeave(roomId: roomId, uid: uid),
+        );
         final _StubFriendsRepository friendsRepo = _StubFriendsRepository(
           <FriendEntry>[friendEntry],
         );
@@ -506,7 +744,8 @@ void main() {
         });
 
         await profileCubit.initializeProfile();
-        await roomCubit.createRoom(host: hostProfile);
+        final GameRoom? created = await roomCubit.createRoom(host: hostProfile);
+        expect(created, isNotNull);
 
         await tester.pumpWidget(
           MultiBlocProvider(
@@ -554,6 +793,22 @@ void main() {
           find.text('تم إرسال الدعوة إلى ${friendEntry.displayName}'),
           findsWidgets,
         );
+
+        await roomRepo.joinRoomById(
+          roomId: created!.roomId,
+          player: friendProfile,
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('في الغرفة'), findsOneWidget);
+
+        await roomRepo.leaveRoom(
+          roomId: created.roomId,
+          uid: friendProfile.uid,
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('دعوة'), findsOneWidget);
       },
     );
 
@@ -632,7 +887,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('${hostProfile.displayName} يدعوك للانضمام لغرفة #${room.roomCode}'),
+          find.text(
+            '${hostProfile.displayName} يدعوك للانضمام لغرفة #${room.roomCode}',
+          ),
           findsOneWidget,
         );
         expect(find.text('انضمام الآن'), findsOneWidget);

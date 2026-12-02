@@ -34,8 +34,15 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
   void initState() {
     super.initState();
     final String? roomId = context.read<RoomCubit>().state.room?.roomId;
-    if (roomId != null && roomId.isNotEmpty) {
-      context.read<RoomInviteCubit>().startWatchingRoomSentInvites(roomId);
+    final String? senderUid = context.read<ProfileCubit>().state.profile?.uid;
+    if (roomId != null &&
+        roomId.isNotEmpty &&
+        senderUid != null &&
+        senderUid.isNotEmpty) {
+      context.read<RoomInviteCubit>().startWatchingRoomSentInvites(
+            roomId: roomId,
+            senderUid: senderUid,
+          );
     }
   }
 
@@ -93,9 +100,12 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
         ScaffoldMessenger.maybeOf(context);
 
     inviteCubit.clearFeedback();
-    inviteCubit.startWatchingRoomSentInvites(room.roomId);
     final String? hostUid = profileCubit.state.profile?.uid;
     if (hostUid != null && hostUid.isNotEmpty) {
+      inviteCubit.startWatchingRoomSentInvites(
+        roomId: room.roomId,
+        senderUid: hostUid,
+      );
       friendsCubit.watchFriends(hostUid);
     }
 

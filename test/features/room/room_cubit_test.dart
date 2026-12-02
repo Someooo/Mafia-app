@@ -11,6 +11,9 @@ import 'package:barber_sync/features/room/presentation/cubit/room_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeRoomRepository implements RoomRepository {
+  FakeRoomRepository({this.onParticipantLeft});
+
+  final Future<void> Function(String roomId, String uid)? onParticipantLeft;
   final Map<String, GameRoom> _roomsById = <String, GameRoom>{};
   final Map<String, StreamController<GameRoom?>> _controllers =
       <String, StreamController<GameRoom?>>{};
@@ -152,6 +155,9 @@ class FakeRoomRepository implements RoomRepository {
       participants: List<RoomParticipant>.unmodifiable(reindexed),
     );
     _emitRoom(roomId);
+    if (onParticipantLeft != null) {
+      await onParticipantLeft!(roomId, uid);
+    }
   }
 
   @override
@@ -305,6 +311,39 @@ void main() {
         await p2Cubit.close();
         await p3Cubit.close();
         await repository.dispose();
+      },
+    );
+
+    test(
+      'buildDeterministicInviteId and shouldExpireInviteOnLeave match room_invites deterministic doc convention',
+      () {
+        expect(
+          FirebaseRoomRepository.buildDeterministicInviteId(
+            roomId: 'room_1',
+            uid: 'uid_p2',
+          ),
+          'room_1_uid_p2',
+        );
+        expect(
+          FirebaseRoomRepository.shouldExpireInviteOnLeave('pending'),
+          isTrue,
+        );
+        expect(
+          FirebaseRoomRepository.shouldExpireInviteOnLeave('accepted'),
+          isTrue,
+        );
+        expect(
+          FirebaseRoomRepository.shouldExpireInviteOnLeave('declined'),
+          isFalse,
+        );
+        expect(
+          FirebaseRoomRepository.shouldExpireInviteOnLeave('expired'),
+          isFalse,
+        );
+        expect(
+          FirebaseRoomRepository.shouldExpireInviteOnLeave(null),
+          isFalse,
+        );
       },
     );
   });

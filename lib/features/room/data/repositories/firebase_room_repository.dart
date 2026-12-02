@@ -36,6 +36,18 @@ class FirebaseRoomRepository implements RoomRepository {
     return cleaned;
   }
 
+  static String buildDeterministicInviteId({
+    required String roomId,
+    required String uid,
+  }) {
+    return '${roomId.trim()}_${uid.trim()}';
+  }
+
+  static bool shouldExpireInviteOnLeave(String? rawStatus) {
+    final String normalized = (rawStatus ?? '').trim().toLowerCase();
+    return normalized == 'pending' || normalized == 'accepted';
+  }
+
   static String generateRoomCode([Random? random]) {
     final Random rng = random ?? Random.secure();
     final StringBuffer buffer = StringBuffer('MAF');
@@ -127,6 +139,23 @@ class FirebaseRoomRepository implements RoomRepository {
       participants: List<RoomParticipant>.unmodifiable(parsedParticipants),
       createdAt: _parseTimestamp(data['createdAt']),
     );
+  }
+
+  Future<void> _expireStaleRoomInvites({
+    required FirebaseFirestore firestore,
+    required String roomId,
+    required String receiverUid,
+  }) async {
+    try {
+      final String inviteId = buildDeterministicInviteId(
+        roomId: roomId,
+        uid: receiverUid,
+      );
+      await firestore
+          .collection('room_invites')
+          .doc(inviteId)
+          .update(<String, dynamic>{'status': 'expired'});
+    } catch (_) {}
   }
 
   @override
@@ -353,6 +382,12 @@ class FirebaseRoomRepository implements RoomRepository {
         'participants': reindexed.map(_participantToMap).toList(),
       });
     });
+
+    await _expireStaleRoomInvites(
+      firestore: firestore,
+      roomId: trimmedId,
+      receiverUid: trimmedUid,
+    );
   }
 
   @override
