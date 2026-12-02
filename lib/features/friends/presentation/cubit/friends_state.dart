@@ -17,7 +17,9 @@ class FriendsState {
     this.friends = const <FriendEntry>[],
     this.incomingRequests = const <FriendRequest>[],
     this.searchStatus = FriendSearchStatus.idle,
-    this.searchedPlayer,
+    this.searchResults = const <PlayerProfile>[],
+    this.sendingRequestUids = const <String>{},
+    this.sentRequestUids = const <String>{},
     this.actionMessage,
     this.errorMessage,
     this.isProcessingAction = false,
@@ -26,7 +28,9 @@ class FriendsState {
   final List<FriendEntry> friends;
   final List<FriendRequest> incomingRequests;
   final FriendSearchStatus searchStatus;
-  final PlayerProfile? searchedPlayer;
+  final List<PlayerProfile> searchResults;
+  final Set<String> sendingRequestUids;
+  final Set<String> sentRequestUids;
   final String? actionMessage;
   final String? errorMessage;
   final bool isProcessingAction;
@@ -35,8 +39,14 @@ class FriendsState {
   int get friendsCount => friends.length;
 
   bool get isSearching => searchStatus == FriendSearchStatus.searching;
-  bool get isSendingRequest =>
-      searchStatus == FriendSearchStatus.sendingRequest;
+  bool get isSendingRequest => sendingRequestUids.isNotEmpty;
+
+  bool isFriend(String uid) =>
+      friends.any((FriendEntry entry) => entry.uid == uid);
+
+  bool isSendingRequestTo(String uid) => sendingRequestUids.contains(uid);
+
+  bool hasSentRequestTo(String uid) => sentRequestUids.contains(uid);
 
   static const Object _unset = Object();
 
@@ -44,7 +54,9 @@ class FriendsState {
     List<FriendEntry>? friends,
     List<FriendRequest>? incomingRequests,
     FriendSearchStatus? searchStatus,
-    Object? searchedPlayer = _unset,
+    List<PlayerProfile>? searchResults,
+    Set<String>? sendingRequestUids,
+    Set<String>? sentRequestUids,
     Object? actionMessage = _unset,
     Object? errorMessage = _unset,
     bool? isProcessingAction,
@@ -53,9 +65,9 @@ class FriendsState {
       friends: friends ?? this.friends,
       incomingRequests: incomingRequests ?? this.incomingRequests,
       searchStatus: searchStatus ?? this.searchStatus,
-      searchedPlayer: identical(searchedPlayer, _unset)
-          ? this.searchedPlayer
-          : searchedPlayer as PlayerProfile?,
+      searchResults: searchResults ?? this.searchResults,
+      sendingRequestUids: sendingRequestUids ?? this.sendingRequestUids,
+      sentRequestUids: sentRequestUids ?? this.sentRequestUids,
       actionMessage: identical(actionMessage, _unset)
           ? this.actionMessage
           : actionMessage as String?,
@@ -75,12 +87,14 @@ class FriendsState {
       return false;
     }
     if (other.searchStatus != searchStatus ||
-        other.searchedPlayer != searchedPlayer ||
         other.actionMessage != actionMessage ||
         other.errorMessage != errorMessage ||
         other.isProcessingAction != isProcessingAction ||
         other.friends.length != friends.length ||
-        other.incomingRequests.length != incomingRequests.length) {
+        other.incomingRequests.length != incomingRequests.length ||
+        other.searchResults.length != searchResults.length ||
+        other.sendingRequestUids.length != sendingRequestUids.length ||
+        other.sentRequestUids.length != sentRequestUids.length) {
       return false;
     }
     for (int i = 0; i < friends.length; i++) {
@@ -93,6 +107,21 @@ class FriendsState {
         return false;
       }
     }
+    for (int i = 0; i < searchResults.length; i++) {
+      if (other.searchResults[i] != searchResults[i]) {
+        return false;
+      }
+    }
+    for (final String uid in sendingRequestUids) {
+      if (!other.sendingRequestUids.contains(uid)) {
+        return false;
+      }
+    }
+    for (final String uid in sentRequestUids) {
+      if (!other.sentRequestUids.contains(uid)) {
+        return false;
+      }
+    }
     return true;
   }
 
@@ -101,7 +130,9 @@ class FriendsState {
         Object.hashAll(friends),
         Object.hashAll(incomingRequests),
         searchStatus,
-        searchedPlayer,
+        Object.hashAll(searchResults),
+        Object.hashAllUnordered(sendingRequestUids),
+        Object.hashAllUnordered(sentRequestUids),
         actionMessage,
         errorMessage,
         isProcessingAction,

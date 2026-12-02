@@ -13,6 +13,7 @@ import '../../../friends/presentation/screens/friends_screen.dart';
 import '../../../profile/domain/entities/player_profile.dart';
 import '../../../profile/presentation/cubit/profile_cubit.dart';
 import '../../../profile/presentation/cubit/profile_state.dart';
+import '../../../profile/presentation/widgets/edit_display_name_sheet.dart';
 import '../../../room/domain/entities/game_room.dart';
 import '../../../room/presentation/cubit/room_cubit.dart';
 import '../../../room/presentation/cubit/room_state.dart';
@@ -391,16 +392,9 @@ class _PlayerIdentityHeaderCard extends StatelessWidget {
     BuildContext context,
     String currentName,
   ) async {
-    final ProfileCubit profileCubit = context.read<ProfileCubit>();
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.charcoalCardTier2,
-      barrierColor: AppColors.backdropScrim,
-      builder: (_) => BlocProvider<ProfileCubit>.value(
-        value: profileCubit,
-        child: _EditDisplayNameSheet(initialName: currentName),
-      ),
+    await EditDisplayNameSheet.show(
+      context,
+      initialName: currentName,
     );
   }
 
@@ -605,157 +599,6 @@ class _FriendsHeaderActionButton extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _EditDisplayNameSheet extends StatefulWidget {
-  const _EditDisplayNameSheet({required this.initialName});
-
-  final String initialName;
-
-  @override
-  State<_EditDisplayNameSheet> createState() => _EditDisplayNameSheetState();
-}
-
-class _EditDisplayNameSheetState extends State<_EditDisplayNameSheet> {
-  late final TextEditingController _nameController;
-  late final FocusNode _nameFocusNode;
-  String? _validationError;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.initialName);
-    _nameFocusNode = FocusNode();
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _nameFocusNode.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submitName() async {
-    final String trimmed = _nameController.text.trim();
-    if (trimmed.isEmpty) {
-      setState(() {
-        _validationError = 'يرجى إدخال اسم اللاعب';
-      });
-      return;
-    }
-    if (trimmed.runes.length > ProfileCubit.maxDisplayNameLength) {
-      setState(() {
-        _validationError = 'الاسم يجب ألا يتجاوز 20 حرفاً';
-      });
-      return;
-    }
-
-    setState(() {
-      _validationError = null;
-    });
-
-    final bool success =
-        await context.read<ProfileCubit>().updateDisplayName(trimmed);
-    if (!mounted) {
-      return;
-    }
-    if (success) {
-      unawaited(HapticFeedback.lightImpact());
-      Navigator.of(context).pop();
-    } else {
-      setState(() {
-        _validationError = 'تعذر حفظ الاسم، حاول مرة أخرى';
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.margin,
-        AppSpacing.md,
-        AppSpacing.margin,
-        AppSpacing.lg + bottomInset,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.borderRaised,
-                borderRadius: AppRadius.fullAll,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            'تعديل اسم اللاعب',
-            style: AppTypography.headlineMedium,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'اختر اسماً يظهر للاعبين في الطاولة (حتى 20 حرفاً)',
-            style: AppTypography.bodySmall,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _nameController,
-            focusNode: _nameFocusNode,
-            autofocus: true,
-            maxLength: ProfileCubit.maxDisplayNameLength,
-            textAlign: TextAlign.right,
-            style: AppTypography.headlineSmall,
-            decoration: InputDecoration(
-              hintText: 'أدخل اسم اللاعب',
-              errorText: _validationError,
-              counterStyle: AppTypography.labelSmall,
-              prefixIcon: const Icon(
-                Icons.badge_outlined,
-                color: AppColors.syndicateCrimson,
-              ),
-            ),
-            onSubmitted: (_) => _submitName(),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('إلغاء'),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: BlocSelector<ProfileCubit, ProfileState, bool>(
-                    selector: (ProfileState state) => state.isUpdating,
-                    builder: (BuildContext context, bool isUpdating) {
-                      return ElevatedButton.icon(
-                        onPressed: isUpdating ? null : _submitName,
-                        icon: const Icon(Icons.check_rounded, size: 20),
-                        label: const Text('حفظ الاسم'),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

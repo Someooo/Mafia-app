@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -58,16 +60,43 @@ class BarberSyncApp extends StatefulWidget {
 
 class _BarberSyncAppState extends State<BarberSyncApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  late final ProfileCubit _profileCubit;
+  late final FriendsCubit _friendsCubit;
+  late final RoomInviteCubit _roomInviteCubit;
 
-  ProfileCubit _createProfileCubit() {
+  @override
+  void initState() {
+    super.initState();
+    _profileCubit = _resolveProfileCubit();
+    _friendsCubit = _resolveFriendsCubit();
+    _roomInviteCubit = _resolveRoomInviteCubit();
+    _bindListenersIfProfileLoaded(_profileCubit.state);
+  }
+
+  void _bindListenersIfProfileLoaded(ProfileState state) {
+    if (state is! ProfileLoaded) {
+      return;
+    }
+    final String? uid = state.profile?.uid;
+    if (uid != null && uid.isNotEmpty) {
+      _friendsCubit.watchFriends(uid);
+      _roomInviteCubit.startListening(uid);
+    }
+  }
+
+  ProfileCubit _resolveProfileCubit() {
     if (widget.profileCubit != null) {
       return widget.profileCubit!;
     }
     setupServiceLocator();
-    return sl<ProfileCubit>()..initializeProfile();
+    final ProfileCubit sharedCubit = sl<ProfileCubit>();
+    if (sharedCubit.state.isInitial) {
+      unawaited(sharedCubit.initializeProfile());
+    }
+    return sharedCubit;
   }
 
-  FriendsCubit _createFriendsCubit() {
+  FriendsCubit _resolveFriendsCubit() {
     if (widget.friendsCubit != null) {
       return widget.friendsCubit!;
     }
@@ -83,7 +112,7 @@ class _BarberSyncAppState extends State<BarberSyncApp> {
     return sl<RoomCubit>();
   }
 
-  RoomInviteCubit _createRoomInviteCubit() {
+  RoomInviteCubit _resolveRoomInviteCubit() {
     if (widget.roomInviteCubit != null) {
       return widget.roomInviteCubit!;
     }
@@ -106,17 +135,17 @@ class _BarberSyncAppState extends State<BarberSyncApp> {
         BlocProvider<GameCubit>(
           create: (_) => GameCubit()..loadSavedSettings(),
         ),
-        BlocProvider<ProfileCubit>(
-          create: (_) => _createProfileCubit(),
+        BlocProvider<ProfileCubit>.value(
+          value: _profileCubit,
         ),
-        BlocProvider<FriendsCubit>(
-          create: (_) => _createFriendsCubit(),
+        BlocProvider<FriendsCubit>.value(
+          value: _friendsCubit,
         ),
         BlocProvider<RoomCubit>(
           create: (_) => _createRoomCubit(),
         ),
-        BlocProvider<RoomInviteCubit>(
-          create: (_) => _createRoomInviteCubit(),
+        BlocProvider<RoomInviteCubit>.value(
+          value: _roomInviteCubit,
         ),
         BlocProvider<OnlineGameCubit>(
           create: (_) => _createOnlineGameCubit(),
@@ -124,16 +153,9 @@ class _BarberSyncAppState extends State<BarberSyncApp> {
       ],
       child: BlocListener<ProfileCubit, ProfileState>(
         listenWhen: (ProfileState previous, ProfileState current) =>
-            previous.profile?.uid != current.profile?.uid &&
-            current.profile != null,
+            current is ProfileLoaded && current.profile != null,
         listener: (BuildContext context, ProfileState state) {
-          final String? uid = state.profile?.uid;
-          if (uid != null && uid.isNotEmpty) {
-            context.read<FriendsCubit>().startWatching(uid);
-            context
-                .read<RoomInviteCubit>()
-                .startWatchingIncomingInvites(uid);
-          }
+          _bindListenersIfProfileLoaded(state);
         },
         child: MaterialApp(
           navigatorKey: _navigatorKey,

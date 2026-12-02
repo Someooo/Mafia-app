@@ -89,11 +89,14 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
     final FriendsCubit friendsCubit = context.read<FriendsCubit>();
     final ProfileCubit profileCubit = context.read<ProfileCubit>();
     final RoomCubit roomCubit = context.read<RoomCubit>();
+    final ScaffoldMessengerState? messenger =
+        ScaffoldMessenger.maybeOf(context);
 
+    inviteCubit.clearFeedback();
     inviteCubit.startWatchingRoomSentInvites(room.roomId);
     final String? hostUid = profileCubit.state.profile?.uid;
     if (hostUid != null && hostUid.isNotEmpty) {
-      friendsCubit.startWatching(hostUid);
+      friendsCubit.watchFriends(hostUid);
     }
 
     await showModalBottomSheet<void>(
@@ -108,7 +111,10 @@ class _RoomLobbyScreenState extends State<RoomLobbyScreen> {
           BlocProvider<ProfileCubit>.value(value: profileCubit),
           BlocProvider<RoomCubit>.value(value: roomCubit),
         ],
-        child: const _HostInviteFriendsSheet(),
+        child: _HostInviteFriendsSheet(
+          initialRoom: room,
+          parentMessenger: messenger,
+        ),
       ),
     );
   }
@@ -349,11 +355,88 @@ class _RoomCodeAndQrCard extends StatelessWidget {
   }
 }
 
-class _HostInviteFriendsSheet extends StatelessWidget {
-  const _HostInviteFriendsSheet();
+class _HostInviteFriendsSheet extends StatefulWidget {
+  const _HostInviteFriendsSheet({
+    required this.initialRoom,
+    this.parentMessenger,
+  });
 
+  final GameRoom initialRoom;
+  final ScaffoldMessengerState? parentMessenger;
+
+  @override
+  State<_HostInviteFriendsSheet> createState() =>
+      _HostInviteFriendsSheetState();
+}
+
+class _HostInviteFriendsSheetState extends State<_HostInviteFriendsSheet> {
   static const Color _onlineEmerald = Color(0xFF2EC4B6);
   static const Color _offlineSlate = Color(0xFF666666);
+
+  String? _bannerMessage;
+  bool _bannerIsError = false;
+
+  Future<void> _handleSendInvite({
+    required GameRoom room,
+    required FriendEntry friend,
+  }) async {
+    final PlayerProfile? sender = context.read<ProfileCubit>().state.profile;
+    if (sender == null) {
+      setState(() {
+        _bannerMessage = 'تعذر التحقق من ملفك الشخصي حالياً';
+        _bannerIsError = true;
+      });
+      return;
+    }
+
+    unawaited(HapticFeedback.lightImpact());
+    final RoomInviteCubit inviteCubit = context.read<RoomInviteCubit>();
+    final bool sent = await inviteCubit.sendInvite(
+      room: room,
+      sender: sender,
+      friend: friend,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    final String feedback = sent
+        ? (inviteCubit.state.actionMessage ??
+            'تم إرسال الدعوة إلى ${friend.displayName}')
+        : (inviteCubit.state.errorMessage ?? 'تعذر إرسال دعوة الغرفة');
+
+    setState(() {
+      _bannerMessage = feedback;
+      _bannerIsError = !sent;
+    });
+
+    final ScaffoldMessengerState? messenger =
+        widget.parentMessenger ?? ScaffoldMessenger.maybeOf(context);
+    if (messenger != null && messenger.mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.charcoalCardTier2,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadius.baseAll,
+              side: BorderSide(
+                color: sent ? _onlineEmerald : AppColors.syndicateCrimson,
+                width: AppElevation.borderWidth,
+              ),
+            ),
+            content: Text(
+              feedback,
+              style: AppTypography.labelLarge.copyWith(
+                color: AppColors.pureWhite,
+              ),
+            ),
+          ),
+        );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -386,18 +469,20 @@ class _HostInviteFriendsSheet extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'دعوة أصدقاء إلى الغرفة',
-                      style: AppTypography.headlineMedium,
-                    ),
-                    Text(
-                      'أرسل دعوة فورية لأصدقائك للانضمام بضغطة واحدة',
-                      style: AppTypography.bodySmall,
-                    ),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'دعوة أصدقاء إلى الغرفة',
+                        style: AppTypography.headlineMedium,
+                      ),
+                      Text(
+                        'أرسل دعوة فورية لأصدقائك للانضمام بضغطة واحدة',
+                        style: AppTypography.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -408,6 +493,49 @@ class _HostInviteFriendsSheet extends StatelessWidget {
                 ),
               ],
             ),
+            if (_bannerMessage != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: _bannerIsError
+                      ? AppColors.crimsonOverlay
+                      : AppColors.charcoalCardTier1,
+                  borderRadius: AppRadius.baseAll,
+                  border: Border.all(
+                    color: _bannerIsError
+                        ? AppColors.syndicateCrimson
+                        : _onlineEmerald,
+                    width: AppElevation.borderWidth,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      _bannerIsError
+                          ? Icons.error_outline_rounded
+                          : Icons.check_circle_outline_rounded,
+                      size: 18,
+                      color: _bannerIsError
+                          ? AppColors.syndicateCrimson
+                          : _onlineEmerald,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        _bannerMessage!,
+                        style: AppTypography.labelMedium.copyWith(
+                          color: AppColors.pureWhite,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             const Divider(color: AppColors.rosterDivider),
             const SizedBox(height: AppSpacing.sm),
@@ -430,22 +558,26 @@ class _HostInviteFriendsSheet extends StatelessWidget {
 
                   return BlocSelector<RoomCubit, RoomState, GameRoom?>(
                     selector: (RoomState state) => state.room,
-                    builder: (BuildContext context, GameRoom? room) {
-                      if (room == null) {
-                        return const SizedBox.shrink();
-                      }
-                      final Set<String> participantUids = room.participants
+                    builder: (BuildContext context, GameRoom? liveRoom) {
+                      final GameRoom activeRoom =
+                          liveRoom ?? widget.initialRoom;
+                      final Set<String> participantUids = activeRoom
+                          .participants
                           .map((RoomParticipant p) => p.uid)
                           .toSet();
 
-                      return BlocSelector<RoomInviteCubit, RoomInviteState,
-                          Set<String>>(
-                        selector: (RoomInviteState state) =>
-                            state.invitedFriendUids,
-                        builder: (
-                          BuildContext context,
-                          Set<String> invitedUids,
-                        ) {
+                      return BlocSelector<
+                          RoomInviteCubit,
+                          RoomInviteState,
+                          ({
+                            Set<String> invitedUids,
+                            String? sendingFriendUid,
+                          })>(
+                        selector: (RoomInviteState state) => (
+                          invitedUids: state.invitedFriendUids,
+                          sendingFriendUid: state.sendingFriendUid,
+                        ),
+                        builder: (BuildContext context, inviteData) {
                           return ListView.separated(
                             shrinkWrap: true,
                             itemCount: friends.length,
@@ -456,123 +588,146 @@ class _HostInviteFriendsSheet extends StatelessWidget {
                               final bool isInRoom =
                                   participantUids.contains(friend.uid);
                               final bool isInvited =
-                                  invitedUids.contains(friend.uid);
+                                  inviteData.invitedUids.contains(friend.uid);
+                              final bool isSendingToThisFriend =
+                                  inviteData.sendingFriendUid == friend.uid;
 
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.md,
-                                  vertical: AppSpacing.sm + 4,
-                                ),
-                                decoration: AppElevation.tier1RestingCard(
-                                  radius: AppRadius.lg,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 10,
-                                      height: 10,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: friend.isOnline
-                                            ? _onlineEmerald
-                                            : _offlineSlate,
-                                      ),
-                                    ),
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            friend.displayName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppTypography.headlineSmall,
-                                          ),
-                                          Text(
-                                            '#${friend.playerTag}',
-                                            style: AppTypography.labelSmall,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    if (isInRoom)
+                              return RepaintBoundary(
+                                key: ValueKey<String>('invite_friend_${friend.uid}'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.sm + 4,
+                                  ),
+                                  decoration: AppElevation.tier1RestingCard(
+                                    radius: AppRadius.lg,
+                                  ),
+                                  child: Row(
+                                    children: [
                                       Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.sm + 2,
-                                          vertical: 6,
-                                        ),
+                                        width: 10,
+                                        height: 10,
                                         decoration: BoxDecoration(
-                                          color: AppColors.charcoalCardTier2,
-                                          borderRadius: AppRadius.baseAll,
-                                          border: Border.all(
-                                            color: _onlineEmerald,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'في الغرفة',
-                                          style:
-                                              AppTypography.labelSmall.copyWith(
-                                            color: _onlineEmerald,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      )
-                                    else if (isInvited)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.sm + 2,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.charcoalCardTier2,
-                                          borderRadius: AppRadius.baseAll,
-                                          border: Border.all(
-                                            color: AppColors.borderRaised,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'تمت الدعوة',
-                                          style:
-                                              AppTypography.labelSmall.copyWith(
-                                            color: AppColors.mutedSlateSilver,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      )
-                                    else
-                                      SizedBox(
-                                        height: 38,
-                                        child: ElevatedButton.icon(
-                                          onPressed: () {
-                                            final PlayerProfile? sender =
-                                                context
-                                                    .read<ProfileCubit>()
-                                                    .state
-                                                    .profile;
-                                            if (sender == null) {
-                                              return;
-                                            }
-                                            unawaited(
-                                              HapticFeedback.lightImpact(),
-                                            );
-                                            context
-                                                .read<RoomInviteCubit>()
-                                                .sendInvite(
-                                                  room: room,
-                                                  sender: sender,
-                                                  friend: friend,
-                                                );
-                                          },
-                                          icon: const Icon(
-                                            Icons.send_rounded,
-                                            size: 15,
-                                          ),
-                                          label: const Text('دعوة'),
+                                          shape: BoxShape.circle,
+                                          color: friend.isOnline
+                                              ? _onlineEmerald
+                                              : _offlineSlate,
                                         ),
                                       ),
-                                  ],
+                                      const SizedBox(width: AppSpacing.sm),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              friend.displayName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style:
+                                                  AppTypography.headlineSmall,
+                                            ),
+                                            Text(
+                                              '#${friend.playerTag}',
+                                              style: AppTypography.labelSmall,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (isInRoom)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.sm + 2,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.charcoalCardTier2,
+                                            borderRadius: AppRadius.baseAll,
+                                            border: Border.all(
+                                              color: _onlineEmerald,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            'في الغرفة',
+                                            style: AppTypography.labelSmall
+                                                .copyWith(
+                                              color: _onlineEmerald,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        )
+                                      else if (isInvited)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.sm + 2,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.charcoalCardTier2,
+                                            borderRadius: AppRadius.baseAll,
+                                            border: Border.all(
+                                              color: AppColors.borderRaised,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            'تمت الدعوة',
+                                            style: AppTypography.labelSmall
+                                                .copyWith(
+                                              color: AppColors.mutedSlateSilver,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        SizedBox(
+                                          height: 38,
+                                          child: ElevatedButton(
+                                            onPressed: isSendingToThisFriend
+                                                ? null
+                                                : () => _handleSendInvite(
+                                                      room: activeRoom,
+                                                      friend: friend,
+                                                    ),
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor:
+                                                  AppColors.syndicateCrimson,
+                                              disabledBackgroundColor: AppColors
+                                                  .syndicateCrimson
+                                                  .withValues(alpha: 0.72),
+                                              foregroundColor:
+                                                  AppColors.pureWhite,
+                                              disabledForegroundColor:
+                                                  AppColors.pureWhite,
+                                            ),
+                                            child: isSendingToThisFriend
+                                                ? const SizedBox(
+                                                    width: 16,
+                                                    height: 16,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color:
+                                                          AppColors.pureWhite,
+                                                    ),
+                                                  )
+                                                : const Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        Icons.send_rounded,
+                                                        size: 15,
+                                                      ),
+                                                      SizedBox(
+                                                        width: AppSpacing.xs,
+                                                      ),
+                                                      Text('دعوة'),
+                                                    ],
+                                                  ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               );
                             },

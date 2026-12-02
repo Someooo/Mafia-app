@@ -25,7 +25,7 @@ void setupServiceLocator() {
     );
   }
   if (!sl.isRegistered<ProfileCubit>()) {
-    sl.registerFactory<ProfileCubit>(
+    sl.registerLazySingleton<ProfileCubit>(
       () => ProfileCubit(repository: sl<ProfileRepository>()),
     );
   }
@@ -35,7 +35,7 @@ void setupServiceLocator() {
     );
   }
   if (!sl.isRegistered<FriendsCubit>()) {
-    sl.registerFactory<FriendsCubit>(
+    sl.registerLazySingleton<FriendsCubit>(
       () => FriendsCubit(repository: sl<FriendsRepository>()),
     );
   }
@@ -55,7 +55,7 @@ void setupServiceLocator() {
     );
   }
   if (!sl.isRegistered<RoomInviteCubit>()) {
-    sl.registerFactory<RoomInviteCubit>(
+    sl.registerLazySingleton<RoomInviteCubit>(
       () => RoomInviteCubit(repository: sl<RoomInviteRepository>()),
     );
   }

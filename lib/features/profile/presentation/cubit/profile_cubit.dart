@@ -12,7 +12,8 @@ class ProfileCubit extends Cubit<ProfileState> {
   })  : _repository = repository,
         super(const ProfileState());
 
-  static const int maxDisplayNameLength = 20;
+  static const int minDisplayNameLength = PlayerProfile.minDisplayNameLength;
+  static const int maxDisplayNameLength = PlayerProfile.maxDisplayNameLength;
 
   final ProfileRepository _repository;
   StreamSubscription<PlayerProfile>? _profileSubscription;
@@ -34,27 +35,18 @@ class ProfileCubit extends Cubit<ProfileState> {
       if (isClosed) {
         return;
       }
-      emit(
-        state.copyWith(
-          status: ProfileStatus.loaded,
-          profile: profile,
-          errorMessage: null,
-        ),
-      );
+      emit(ProfileLoaded(profile: profile));
 
       await _profileSubscription?.cancel();
       _profileSubscription = _repository.watchCurrentProfile().listen(
         (PlayerProfile updatedProfile) {
-          if (isClosed) {
+          if (isClosed || state.isUpdating) {
             return;
           }
-          emit(
-            state.copyWith(
-              status: ProfileStatus.loaded,
-              profile: updatedProfile,
-              errorMessage: null,
-            ),
-          );
+          if (state is ProfileLoaded && state.profile == updatedProfile) {
+            return;
+          }
+          emit(ProfileLoaded(profile: updatedProfile));
         },
         onError: (_) {},
       );
@@ -75,25 +67,20 @@ class ProfileCubit extends Cubit<ProfileState> {
     if (isClosed) {
       return false;
     }
+
+    final String? validationError =
+        PlayerProfile.validateDisplayNameError(newName);
+    if (validationError != null) {
+      emit(
+        state.copyWith(
+          status: ProfileStatus.error,
+          errorMessage: validationError,
+        ),
+      );
+      return false;
+    }
+
     final String trimmed = newName.trim();
-    if (trimmed.isEmpty) {
-      emit(
-        state.copyWith(
-          status: ProfileStatus.error,
-          errorMessage: 'يرجى إدخال اسم اللاعب',
-        ),
-      );
-      return false;
-    }
-    if (trimmed.runes.length > maxDisplayNameLength) {
-      emit(
-        state.copyWith(
-          status: ProfileStatus.error,
-          errorMessage: 'الاسم يجب ألا يتجاوز 20 حرفاً',
-        ),
-      );
-      return false;
-    }
 
     emit(
       state.copyWith(
@@ -108,13 +95,7 @@ class ProfileCubit extends Cubit<ProfileState> {
       if (isClosed) {
         return false;
       }
-      emit(
-        state.copyWith(
-          status: ProfileStatus.loaded,
-          profile: updated,
-          errorMessage: null,
-        ),
-      );
+      emit(ProfileLoaded(profile: updated));
       return true;
     } catch (_) {
       if (isClosed) {

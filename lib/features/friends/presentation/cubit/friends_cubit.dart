@@ -21,6 +21,10 @@ class FriendsCubit extends Cubit<FriendsState> {
   StreamSubscription<List<FriendRequest>>? _requestsSubscription;
   String? _watchedUid;
 
+  void watchFriends(String currentUid) {
+    startWatching(currentUid);
+  }
+
   void startWatching(String currentUid) {
     final String trimmedUid = currentUid.trim();
     if (isClosed || trimmedUid.isEmpty || _watchedUid == trimmedUid) {
@@ -67,24 +71,30 @@ class FriendsCubit extends Cubit<FriendsState> {
     emit(
       state.copyWith(
         searchStatus: FriendSearchStatus.idle,
-        searchedPlayer: null,
+        searchResults: const <PlayerProfile>[],
         errorMessage: null,
         actionMessage: null,
       ),
     );
   }
 
-  Future<void> searchByTag(String rawTag) async {
+  Future<void> searchPlayers(
+    String rawQuery, {
+    String? currentUid,
+  }) async {
     if (isClosed) {
       return;
     }
-    final String normalized = PlayerTagValidator.normalize(rawTag);
-    if (normalized.isEmpty) {
+
+    final String trimmed;
+    try {
+      trimmed = PlayerTagValidator.validateSearchQuery(rawQuery);
+    } on FriendsException catch (e) {
       emit(
         state.copyWith(
           searchStatus: FriendSearchStatus.error,
-          searchedPlayer: null,
-          errorMessage: 'يرجى إدخال كود اللاعب للبحث',
+          searchResults: const <PlayerProfile>[],
+          errorMessage: e.message,
           actionMessage: null,
         ),
       );
@@ -94,24 +104,26 @@ class FriendsCubit extends Cubit<FriendsState> {
     emit(
       state.copyWith(
         searchStatus: FriendSearchStatus.searching,
-        searchedPlayer: null,
+        searchResults: const <PlayerProfile>[],
         errorMessage: null,
         actionMessage: null,
       ),
     );
 
     try {
-      final PlayerProfile? found =
-          await _repository.findPlayerByTag(normalized);
+      final List<PlayerProfile> matches = await _repository.searchPlayers(
+        trimmed,
+        currentUid: currentUid ?? _watchedUid,
+      );
       if (isClosed) {
         return;
       }
-      if (found == null) {
+      if (matches.isEmpty) {
         emit(
           state.copyWith(
             searchStatus: FriendSearchStatus.notFound,
-            searchedPlayer: null,
-            errorMessage: 'لم يتم العثور على لاعب بالكود #$normalized',
+            searchResults: const <PlayerProfile>[],
+            errorMessage: 'لم يتم العثور على لاعبين بهذا الاسم أو الكود',
             actionMessage: null,
           ),
         );
@@ -121,7 +133,7 @@ class FriendsCubit extends Cubit<FriendsState> {
       emit(
         state.copyWith(
           searchStatus: FriendSearchStatus.found,
-          searchedPlayer: found,
+          searchResults: List<PlayerProfile>.unmodifiable(matches),
           errorMessage: null,
           actionMessage: null,
         ),
@@ -133,7 +145,7 @@ class FriendsCubit extends Cubit<FriendsState> {
       emit(
         state.copyWith(
           searchStatus: FriendSearchStatus.error,
-          searchedPlayer: null,
+          searchResults: const <PlayerProfile>[],
           errorMessage: e.message,
           actionMessage: null,
         ),
@@ -145,8 +157,8 @@ class FriendsCubit extends Cubit<FriendsState> {
       emit(
         state.copyWith(
           searchStatus: FriendSearchStatus.error,
-          searchedPlayer: null,
-          errorMessage: 'تعذر البحث عن اللاعب حالياً',
+          searchResults: const <PlayerProfile>[],
+          errorMessage: 'تعذر البحث عن اللاعبين حالياً',
           actionMessage: null,
         ),
       );
@@ -155,19 +167,18 @@ class FriendsCubit extends Cubit<FriendsState> {
 
   Future<bool> sendFriendRequest({
     required PlayerProfile currentUser,
-    PlayerProfile? targetPlayer,
+    required PlayerProfile targetPlayer,
   }) async {
     if (isClosed) {
       return false;
     }
-    final PlayerProfile? target = targetPlayer ?? state.searchedPlayer;
-    if (target == null) {
-      return false;
-    }
+
+    final Set<String> nextSending = Set<String>.from(state.sendingRequestUids)
+      ..add(targetPlayer.uid);
 
     emit(
       state.copyWith(
-        searchStatus: FriendSearchStatus.sendingRequest,
+        sendingRequestUids: Set<String>.unmodifiable(nextSending),
         errorMessage: null,
         actionMessage: null,
       ),
@@ -176,19 +187,26 @@ class FriendsCubit extends Cubit<FriendsState> {
     try {
       PlayerTagValidator.validateNotSelfRequest(
         currentUser: currentUser,
-        targetPlayer: target,
+        targetPlayer: targetPlayer,
       );
       await _repository.sendFriendRequest(
         currentUser: currentUser,
-        targetPlayer: target,
+        targetPlayer: targetPlayer,
       );
       if (isClosed) {
         return false;
       }
+
+      final Set<String> remainingSending =
+          Set<String>.from(state.sendingRequestUids)..remove(targetPlayer.uid);
+      final Set<String> updatedSent = Set<String>.from(state.sentRequestUids)
+        ..add(targetPlayer.uid);
+
       emit(
         state.copyWith(
-          searchStatus: FriendSearchStatus.requestSent,
-          actionMessage: 'تم إرسال طلب الصداقة إلى ${target.displayName}',
+          sendingRequestUids: Set<String>.unmodifiable(remainingSending),
+          sentRequestUids: Set<String>.unmodifiable(updatedSent),
+          actionMessage: 'تم إرسال طلب الصداقة إلى ${targetPlayer.displayName}',
           errorMessage: null,
         ),
       );
@@ -197,9 +215,11 @@ class FriendsCubit extends Cubit<FriendsState> {
       if (isClosed) {
         return false;
       }
+      final Set<String> remainingSending =
+          Set<String>.from(state.sendingRequestUids)..remove(targetPlayer.uid);
       emit(
         state.copyWith(
-          searchStatus: FriendSearchStatus.error,
+          sendingRequestUids: Set<String>.unmodifiable(remainingSending),
           errorMessage: e.message,
           actionMessage: null,
         ),
@@ -209,9 +229,11 @@ class FriendsCubit extends Cubit<FriendsState> {
       if (isClosed) {
         return false;
       }
+      final Set<String> remainingSending =
+          Set<String>.from(state.sendingRequestUids)..remove(targetPlayer.uid);
       emit(
         state.copyWith(
-          searchStatus: FriendSearchStatus.error,
+          sendingRequestUids: Set<String>.unmodifiable(remainingSending),
           errorMessage: 'تعذر إرسال طلب الصداقة',
           actionMessage: null,
         ),

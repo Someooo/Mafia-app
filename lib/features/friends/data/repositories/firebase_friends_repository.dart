@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../profile/domain/entities/player_profile.dart';
 import '../../domain/entities/friend_entry.dart';
@@ -13,28 +14,71 @@ import '../models/friend_request_model.dart';
 class FirebaseFriendsRepository implements FriendsRepository {
   FirebaseFriendsRepository({
     FirebaseFirestore? firestore,
+    FirebaseAuth? firebaseAuth,
     FriendsRemoteDataSource? remoteDataSource,
-  }) : _remoteDataSource = remoteDataSource ??
+  })  : _firebaseAuth = firebaseAuth,
+        _remoteDataSource = remoteDataSource ??
             FirestoreFriendsRemoteDataSource(firestore: firestore);
 
+  final FirebaseAuth? _firebaseAuth;
   final FriendsRemoteDataSource _remoteDataSource;
 
   static String normalizeTag(String rawTag) =>
       PlayerTagValidator.normalize(rawTag);
 
-  @override
-  Future<PlayerProfile?> findPlayerByTag(String playerTag) async {
-    final String normalizedTag = PlayerTagValidator.normalize(playerTag);
-    if (normalizedTag.isEmpty) {
+  String? _resolveCurrentAuthUid() {
+    if (_firebaseAuth != null) {
+      return _firebaseAuth.currentUser?.uid;
+    }
+    try {
+      return FirebaseAuth.instance.currentUser?.uid;
+    } catch (_) {
       return null;
     }
+  }
+
+  @override
+  Future<List<PlayerProfile>> searchPlayers(
+    String query, {
+    String? currentUid,
+  }) async {
+    final String trimmed = PlayerTagValidator.validateSearchQuery(query);
+    final String? excludedUid = (currentUid != null && currentUid.trim().isNotEmpty)
+        ? currentUid.trim()
+        : _resolveCurrentAuthUid();
+    final bool shouldQueryTag = PlayerTagValidator.isTagQuery(trimmed);
+    final String normalizedTag = PlayerTagValidator.normalize(trimmed);
+    final String normalizedName = PlayerTagValidator.normalizeNameQuery(trimmed);
 
     try {
-      return await _remoteDataSource.findPlayerByNormalizedTag(normalizedTag);
+      final Future<List<PlayerProfile>> tagFuture =
+          (shouldQueryTag && normalizedTag.isNotEmpty)
+              ? _remoteDataSource.findPlayersByNormalizedTag(
+                  normalizedTag,
+                  limit: PlayerTagValidator.maxSearchResults,
+                )
+              : Future<List<PlayerProfile>>.value(const <PlayerProfile>[]);
+
+      final Future<List<PlayerProfile>> nameFuture =
+          _remoteDataSource.searchPlayersByNormalizedName(
+        normalizedName,
+        limit: PlayerTagValidator.maxSearchResults,
+      );
+
+      final List<List<PlayerProfile>> results = await Future.wait(
+        <Future<List<PlayerProfile>>>[tagFuture, nameFuture],
+      );
+
+      return PlayerTagValidator.mergeAndDeduplicateResults(
+        tagMatches: results[0],
+        nameMatches: results[1],
+        excludeUid: excludedUid,
+        limit: PlayerTagValidator.maxSearchResults,
+      );
     } on FriendsException {
       rethrow;
     } catch (_) {
-      throw const FriendsException('تعذر البحث عن اللاعب حالياً');
+      throw const FriendsException('تعذر البحث عن اللاعبين حالياً');
     }
   }
 

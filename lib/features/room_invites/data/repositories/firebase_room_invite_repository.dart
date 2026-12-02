@@ -26,9 +26,12 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
     }
   }
 
-  DateTime _parseTimestamp(Object? raw) {
+  static DateTime parseTimestamp(Object? raw) {
     if (raw is Timestamp) {
       return raw.toDate();
+    }
+    if (raw is DateTime) {
+      return raw;
     }
     if (raw is int) {
       return DateTime.fromMillisecondsSinceEpoch(raw);
@@ -39,20 +42,73 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
     return DateTime.now();
   }
 
-  RoomInvite _mapDocToInvite(String docId, Map<String, dynamic> data) {
+  static RoomInvite mapDocumentToInvite(
+    String docId,
+    Map<String, dynamic> data,
+  ) {
+    final String rawSenderName = (data['senderName'] as String?)?.trim() ?? '';
+    final String rawSenderTag = (data['senderTag'] as String?)?.trim() ?? '';
+    final String rawRoomCode = (data['roomCode'] as String?)?.trim() ?? '';
+
     return RoomInvite(
-      inviteId: (data['inviteId'] as String?) ?? docId,
-      roomId: (data['roomId'] as String?) ?? '',
-      roomCode: (data['roomCode'] as String?) ?? 'MAF000',
-      senderUid: (data['senderUid'] as String?) ?? '',
-      senderName: (data['senderName'] as String?) ?? 'لاعب',
-      senderTag: (data['senderTag'] as String?) ?? 'MAF000',
-      receiverUid: (data['receiverUid'] as String?) ?? '',
+      inviteId: (data['inviteId'] as String?)?.trim().isNotEmpty == true
+          ? (data['inviteId'] as String).trim()
+          : docId,
+      roomId: (data['roomId'] as String?)?.trim() ?? '',
+      roomCode: rawRoomCode.isNotEmpty ? rawRoomCode : 'MAF000',
+      senderUid: (data['senderUid'] as String?)?.trim() ?? '',
+      senderName: rawSenderName.isNotEmpty ? rawSenderName : 'لاعب',
+      senderTag: rawSenderTag.isNotEmpty ? rawSenderTag : 'MAF000',
+      receiverUid: (data['receiverUid'] as String?)?.trim() ?? '',
       status: RoomInviteStatus.fromString(
-        (data['status'] as String?) ?? RoomInviteStatus.pending.value,
+        (data['status'] as String?)?.trim() ?? RoomInviteStatus.pending.value,
       ),
-      createdAt: _parseTimestamp(data['createdAt']),
+      createdAt: parseTimestamp(data['createdAt']),
     );
+  }
+
+  static List<RoomInvite> filterAndSortPendingInvites(
+    Iterable<RoomInvite> rawInvites,
+  ) {
+    final List<RoomInvite> pending = rawInvites
+        .where(
+          (RoomInvite invite) =>
+              invite.status == RoomInviteStatus.pending &&
+              invite.roomId.isNotEmpty,
+        )
+        .toList()
+      ..sort(
+        (RoomInvite a, RoomInvite b) => b.createdAt.compareTo(a.createdAt),
+      );
+    return List<RoomInvite>.unmodifiable(pending);
+  }
+
+  static Set<String> extractPendingReceiverUids(
+    Iterable<RoomInvite> rawInvites,
+  ) {
+    final Set<String> uids = <String>{};
+    for (final RoomInvite invite in rawInvites) {
+      if (invite.status == RoomInviteStatus.pending &&
+          invite.receiverUid.isNotEmpty) {
+        uids.add(invite.receiverUid);
+      }
+    }
+    return Set<String>.unmodifiable(uids);
+  }
+
+  static RoomInviteException mapStreamError(Object error) {
+    if (error is RoomInviteException) {
+      return error;
+    }
+    if (error is FirebaseException) {
+      if (error.code == 'permission-denied') {
+        return const RoomInviteException('لا توجد صلاحية لقراءة دعوات الغرفة');
+      }
+      if (error.code == 'unavailable') {
+        return const RoomInviteException('تعذر الاتصال بخادم الدعوات حالياً');
+      }
+    }
+    return const RoomInviteException('حدث خطأ أثناء مزامنة دعوات الغرفة');
   }
 
   @override
@@ -65,8 +121,20 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
       throw const RoomInviteException('لا يمكن إرسال دعوات بعد بدء الجولة');
     }
 
+    final String roomId = room.roomId.trim();
+    final String roomCode = room.roomCode.trim();
+    final String senderUid = sender.uid.trim();
+    final String receiverUid = friend.uid.trim();
+
+    if (roomId.isEmpty ||
+        roomCode.isEmpty ||
+        senderUid.isEmpty ||
+        receiverUid.isEmpty) {
+      throw const RoomInviteException('بيانات الدعوة غير مكتملة');
+    }
+
     final bool alreadyInRoom = room.participants.any(
-      (RoomParticipant p) => p.uid == friend.uid,
+      (RoomParticipant p) => p.uid == receiverUid,
     );
     if (alreadyInRoom) {
       throw const RoomInviteException('هذا الصديق موجود في الغرفة بالفعل');
@@ -80,28 +148,38 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
     final CollectionReference<Map<String, dynamic>> invitesRef =
         firestore.collection('room_invites');
 
-    final QuerySnapshot<Map<String, dynamic>> duplicateCheck = await invitesRef
-        .where('roomId', isEqualTo: room.roomId)
-        .where('receiverUid', isEqualTo: friend.uid)
-        .where('status', isEqualTo: RoomInviteStatus.pending.value)
-        .limit(1)
-        .get();
+    final QuerySnapshot<Map<String, dynamic>> sentSnapshot =
+        await invitesRef.where('senderUid', isEqualTo: senderUid).get();
 
-    if (duplicateCheck.docs.isNotEmpty) {
+    final bool hasDuplicatePending = sentSnapshot.docs.any(
+      (QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+        final RoomInvite invite = mapDocumentToInvite(doc.id, doc.data());
+        return invite.roomId == roomId &&
+            invite.receiverUid == receiverUid &&
+            invite.status == RoomInviteStatus.pending;
+      },
+    );
+
+    if (hasDuplicatePending) {
       throw const RoomInviteException('تم إرسال دعوة لهذا الصديق مسبقاً');
     }
 
-    final String inviteId = '${room.roomId}_${friend.uid}';
+    final String senderName =
+        sender.displayName.trim().isNotEmpty ? sender.displayName.trim() : 'لاعب';
+    final String senderTag =
+        sender.playerTag.trim().isNotEmpty ? sender.playerTag.trim() : 'MAF000';
+    final String inviteId = '${roomId}_$receiverUid';
+
     await invitesRef.doc(inviteId).set(<String, dynamic>{
       'inviteId': inviteId,
-      'roomId': room.roomId,
-      'roomCode': room.roomCode,
-      'senderUid': sender.uid,
-      'senderName': sender.displayName,
-      'senderTag': sender.playerTag,
-      'receiverUid': friend.uid,
+      'roomId': roomId,
+      'roomCode': roomCode,
+      'senderUid': senderUid,
+      'senderName': senderName,
+      'senderTag': senderTag,
+      'receiverUid': receiverUid,
       'status': RoomInviteStatus.pending.value,
-      'createdAt': Timestamp.fromDate(DateTime.now()),
+      'createdAt': FieldValue.serverTimestamp(),
     });
   }
 
@@ -141,20 +219,16 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
     return firestore
         .collection('room_invites')
         .where('receiverUid', isEqualTo: trimmedUid)
-        .where('status', isEqualTo: RoomInviteStatus.pending.value)
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snapshot) {
-      final List<RoomInvite> parsed = snapshot.docs
-          .map(
-            (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
-                _mapDocToInvite(doc.id, doc.data()),
-          )
-          .toList()
-        ..sort(
-          (RoomInvite a, RoomInvite b) => b.createdAt.compareTo(a.createdAt),
-        );
-      return List<RoomInvite>.unmodifiable(parsed);
-    }).handleError((_) {});
+      final Iterable<RoomInvite> parsed = snapshot.docs.map(
+        (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+            mapDocumentToInvite(doc.id, doc.data()),
+      );
+      return filterAndSortPendingInvites(parsed);
+    }).handleError((Object error, StackTrace stackTrace) {
+      Error.throwWithStackTrace(mapStreamError(error), stackTrace);
+    });
   }
 
   @override
@@ -168,18 +242,15 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
     return firestore
         .collection('room_invites')
         .where('roomId', isEqualTo: trimmedRoomId)
-        .where('status', isEqualTo: RoomInviteStatus.pending.value)
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snapshot) {
-      final Set<String> uids = <String>{};
-      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
-          in snapshot.docs) {
-        final String? receiverUid = doc.data()['receiverUid'] as String?;
-        if (receiverUid != null && receiverUid.isNotEmpty) {
-          uids.add(receiverUid);
-        }
-      }
-      return Set<String>.unmodifiable(uids);
-    }).handleError((_) {});
+      final Iterable<RoomInvite> parsed = snapshot.docs.map(
+        (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+            mapDocumentToInvite(doc.id, doc.data()),
+      );
+      return extractPendingReceiverUids(parsed);
+    }).handleError((Object error, StackTrace stackTrace) {
+      Error.throwWithStackTrace(mapStreamError(error), stackTrace);
+    });
   }
 }

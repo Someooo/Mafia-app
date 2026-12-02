@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/entities/player_profile.dart';
 import '../../domain/repositories/profile_repository.dart';
+import '../models/player_profile_model.dart';
 
 class FirebaseProfileRepository implements ProfileRepository {
   FirebaseProfileRepository({
@@ -17,8 +18,9 @@ class FirebaseProfileRepository implements ProfileRepository {
         _firestore = firestore,
         _sharedPreferences = sharedPreferences;
 
-  static const String defaultDisplayName = 'لاعب جديد';
-  static const int maxDisplayNameLength = 20;
+  static const String defaultDisplayName = PlayerProfileModel.defaultDisplayName;
+  static const int minDisplayNameLength = PlayerProfile.minDisplayNameLength;
+  static const int maxDisplayNameLength = PlayerProfile.maxDisplayNameLength;
 
   static const String _uidCacheKey = 'obsidian_syndicate_profile_uid';
   static const String _nameCacheKey = 'obsidian_syndicate_profile_display_name';
@@ -66,16 +68,18 @@ class FirebaseProfileRepository implements ProfileRepository {
   }
 
   static String validateAndNormalizeName(String rawName) {
-    final String trimmed = rawName.trim();
-    if (trimmed.isEmpty) {
-      throw ArgumentError('Display name cannot be empty.');
-    }
-    if (trimmed.runes.length > maxDisplayNameLength) {
-      throw ArgumentError(
-        'Display name cannot exceed $maxDisplayNameLength characters.',
-      );
-    }
-    return trimmed;
+    return PlayerProfile.validateAndNormalizeDisplayName(rawName);
+  }
+
+  static Map<String, dynamic> buildProfileDocumentData(PlayerProfile profile) {
+    return PlayerProfileModel.fromEntity(profile).toFirestore();
+  }
+
+  static Map<String, dynamic> buildDisplayNameUpdateData(
+    PlayerProfile profile,
+  ) {
+    return PlayerProfileModel.fromEntity(profile)
+        .toDisplayNameUpdateFirestore();
   }
 
   static String generateCandidateTag([Random? random]) {
@@ -144,7 +148,7 @@ class FirebaseProfileRepository implements ProfileRepository {
     return buffer.toString();
   }
 
-  Future<void> _cacheProfile(PlayerProfile profile) async {
+  Future<void> _persistProfileToPrefs(PlayerProfile profile) async {
     final SharedPreferences prefs = await _resolvePrefs();
     await prefs.setString(_uidCacheKey, profile.uid);
     await prefs.setString(_nameCacheKey, profile.displayName);
@@ -154,9 +158,17 @@ class FirebaseProfileRepository implements ProfileRepository {
       profile.createdAt.millisecondsSinceEpoch,
     );
     _latestProfile = profile;
+  }
+
+  void _broadcastProfile(PlayerProfile profile) {
     if (!_profileController.isClosed) {
       _profileController.add(profile);
     }
+  }
+
+  Future<void> _cacheProfile(PlayerProfile profile) async {
+    await _persistProfileToPrefs(profile);
+    _broadcastProfile(profile);
   }
 
   void _subscribeToUserDoc(
@@ -171,6 +183,9 @@ class FirebaseProfileRepository implements ProfileRepository {
           return;
         }
         final PlayerProfile parsed = _mapDocToProfile(uid, data);
+        if (_latestProfile == parsed) {
+          return;
+        }
         unawaited(_cacheProfile(parsed));
       },
       onError: (_) {},
@@ -178,32 +193,11 @@ class FirebaseProfileRepository implements ProfileRepository {
   }
 
   PlayerProfile _mapDocToProfile(String uid, Map<String, dynamic> data) {
-    final String rawName =
-        (data['displayName'] as String?)?.trim() ?? defaultDisplayName;
-    final String displayName =
-        rawName.isEmpty ? defaultDisplayName : rawName;
-    final String rawTag =
-        (data['playerTag'] as String?)?.trim().toUpperCase() ?? '';
-    final String playerTag =
-        rawTag.length == 6 ? rawTag : generateCandidateTag();
-    final bool isOnline = (data['isOnline'] as bool?) ?? true;
-    final Object? rawCreatedAt = data['createdAt'];
-    DateTime createdAt = DateTime.now();
-    if (rawCreatedAt is Timestamp) {
-      createdAt = rawCreatedAt.toDate();
-    } else if (rawCreatedAt is int) {
-      createdAt = DateTime.fromMillisecondsSinceEpoch(rawCreatedAt);
-    } else if (rawCreatedAt is String) {
-      createdAt = DateTime.tryParse(rawCreatedAt) ?? DateTime.now();
-    }
-
-    return PlayerProfile(
-      uid: uid,
-      displayName: displayName,
-      playerTag: playerTag,
-      isOnline: isOnline,
-      createdAt: createdAt,
-    );
+    return PlayerProfileModel.fromFirestore(
+      uid,
+      data,
+      fallbackTag: generateCandidateTag(),
+    ).toEntity();
   }
 
   @override
@@ -237,7 +231,10 @@ class FirebaseProfileRepository implements ProfileRepository {
         final PlayerProfile existing =
             _mapDocToProfile(uid, snapshot.data()!).copyWith(isOnline: true);
         await docRef.set(
-          <String, dynamic>{'isOnline': true},
+          <String, dynamic>{
+            'isOnline': true,
+            'displayNameLower': existing.displayNameLower,
+          },
           SetOptions(merge: true),
         );
         await _cacheProfile(existing);
@@ -248,7 +245,7 @@ class FirebaseProfileRepository implements ProfileRepository {
       final SharedPreferences prefs = await _resolvePrefs();
       final String? cachedName = prefs.getString(_nameCacheKey);
       final String initialName =
-          (cachedName != null && cachedName.trim().isNotEmpty)
+          (cachedName != null && PlayerProfile.isValidDisplayName(cachedName))
               ? cachedName.trim()
               : defaultDisplayName;
       final String uniqueTag = await _generateUniqueFirestoreTag(usersRef);
@@ -262,13 +259,7 @@ class FirebaseProfileRepository implements ProfileRepository {
         createdAt: now,
       );
 
-      await docRef.set(<String, dynamic>{
-        'uid': created.uid,
-        'displayName': created.displayName,
-        'playerTag': created.playerTag,
-        'isOnline': created.isOnline,
-        'createdAt': Timestamp.fromDate(created.createdAt),
-      });
+      await docRef.set(buildProfileDocumentData(created));
 
       await _cacheProfile(created);
       _subscribeToUserDoc(docRef, uid);
@@ -288,7 +279,7 @@ class FirebaseProfileRepository implements ProfileRepository {
         _latestProfile ?? await _loadOrCreateCachedProfile();
     final PlayerProfile updated = current.copyWith(displayName: normalizedName);
 
-    await _cacheProfile(updated);
+    await _persistProfileToPrefs(updated);
 
     final FirebaseAuth? auth = _resolveAuth();
     final FirebaseFirestore? firestore = _resolveFirestore();
@@ -296,26 +287,28 @@ class FirebaseProfileRepository implements ProfileRepository {
 
     if (firestore != null && activeUid != null) {
       try {
-        await firestore.collection('users').doc(activeUid).set(
-          <String, dynamic>{
-            'uid': activeUid,
-            'displayName': normalizedName,
-            'playerTag': updated.playerTag,
-            'isOnline': true,
-          },
-          SetOptions(merge: true),
-        );
+        final DocumentReference<Map<String, dynamic>> docRef =
+            firestore.collection('users').doc(activeUid);
         final PlayerProfile synced = updated.copyWith(
           uid: activeUid,
           isOnline: true,
         );
+        await docRef.set(
+          buildDisplayNameUpdateData(synced),
+          SetOptions(merge: true),
+        );
         await _cacheProfile(synced);
+        if (_firestoreSubscription == null) {
+          _subscribeToUserDoc(docRef, activeUid);
+        }
         return synced;
       } catch (_) {
+        _broadcastProfile(updated);
         return updated;
       }
     }
 
+    _broadcastProfile(updated);
     return updated;
   }
 

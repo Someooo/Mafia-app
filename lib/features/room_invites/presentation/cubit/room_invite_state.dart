@@ -5,6 +5,7 @@ class RoomInviteState {
     this.incomingInvites = const <RoomInvite>[],
     this.invitedFriendUids = const <String>{},
     this.isSending = false,
+    this.sendingFriendUid,
     this.isResponding = false,
     this.actionMessage,
     this.errorMessage,
@@ -13,6 +14,7 @@ class RoomInviteState {
   final List<RoomInvite> incomingInvites;
   final Set<String> invitedFriendUids;
   final bool isSending;
+  final String? sendingFriendUid;
   final bool isResponding;
   final String? actionMessage;
   final String? errorMessage;
@@ -26,6 +28,7 @@ class RoomInviteState {
     List<RoomInvite>? incomingInvites,
     Set<String>? invitedFriendUids,
     bool? isSending,
+    Object? sendingFriendUid = _unset,
     bool? isResponding,
     Object? actionMessage = _unset,
     Object? errorMessage = _unset,
@@ -34,6 +37,9 @@ class RoomInviteState {
       incomingInvites: incomingInvites ?? this.incomingInvites,
       invitedFriendUids: invitedFriendUids ?? this.invitedFriendUids,
       isSending: isSending ?? this.isSending,
+      sendingFriendUid: identical(sendingFriendUid, _unset)
+          ? this.sendingFriendUid
+          : sendingFriendUid as String?,
       isResponding: isResponding ?? this.isResponding,
       actionMessage: identical(actionMessage, _unset)
           ? this.actionMessage

@@ -23,7 +23,7 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
   String? _watchedReceiverUid;
   String? _watchedRoomId;
 
-  void startWatchingIncomingInvites(String receiverUid) {
+  void startListening(String receiverUid) {
     final String trimmed = receiverUid.trim();
     if (isClosed || trimmed.isEmpty || _watchedReceiverUid == trimmed) {
       return;
@@ -40,11 +40,27 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
         emit(
           state.copyWith(
             incomingInvites: List<RoomInvite>.unmodifiable(invites),
+            errorMessage: null,
           ),
         );
       },
-      onError: (_) {},
+      onError: (Object error) {
+        if (isClosed) {
+          return;
+        }
+        emit(
+          state.copyWith(
+            errorMessage: error is RoomInviteException
+                ? error.message
+                : 'تعذر استقبال دعوات الغرف حالياً',
+          ),
+        );
+      },
     );
+  }
+
+  void startWatchingIncomingInvites(String receiverUid) {
+    startListening(receiverUid);
   }
 
   void startWatchingRoomSentInvites(String roomId) {
@@ -66,7 +82,18 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
           ),
         );
       },
-      onError: (_) {},
+      onError: (Object error) {
+        if (isClosed) {
+          return;
+        }
+        emit(
+          state.copyWith(
+            errorMessage: error is RoomInviteException
+                ? error.message
+                : 'تعذر مزامنة الدعوات المرسلة',
+          ),
+        );
+      },
     );
   }
 
@@ -75,8 +102,27 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
     _sentSubscription?.cancel();
     _sentSubscription = null;
     if (!isClosed) {
-      emit(state.copyWith(invitedFriendUids: const <String>{}));
+      emit(
+        state.copyWith(
+          invitedFriendUids: const <String>{},
+          sendingFriendUid: null,
+          actionMessage: null,
+          errorMessage: null,
+        ),
+      );
     }
+  }
+
+  void clearFeedback() {
+    if (isClosed) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        actionMessage: null,
+        errorMessage: null,
+      ),
+    );
   }
 
   Future<bool> sendInvite({
@@ -90,6 +136,7 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
     emit(
       state.copyWith(
         isSending: true,
+        sendingFriendUid: friend.uid,
         errorMessage: null,
         actionMessage: null,
       ),
@@ -109,6 +156,7 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
       emit(
         state.copyWith(
           isSending: false,
+          sendingFriendUid: null,
           invitedFriendUids: Set<String>.unmodifiable(updatedSent),
           actionMessage: 'تم إرسال الدعوة إلى ${friend.displayName}',
           errorMessage: null,
@@ -122,6 +170,7 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
       emit(
         state.copyWith(
           isSending: false,
+          sendingFriendUid: null,
           errorMessage: e.message,
           actionMessage: null,
         ),
@@ -134,6 +183,7 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
       emit(
         state.copyWith(
           isSending: false,
+          sendingFriendUid: null,
           errorMessage: 'تعذر إرسال دعوة الغرفة',
           actionMessage: null,
         ),
@@ -170,17 +220,26 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
           .where((RoomInvite item) => item.inviteId != invite.inviteId)
           .toList(growable: false);
 
+      final GameRoom? joinedRoom = await roomCubit.joinRoomById(
+        roomId: invite.roomId,
+        player: currentProfile,
+      );
+
+      if (isClosed) {
+        return joinedRoom;
+      }
+
       emit(
         state.copyWith(
           isResponding: false,
           incomingInvites: List<RoomInvite>.unmodifiable(remaining),
+          errorMessage: joinedRoom == null
+              ? (roomCubit.state.errorMessage ?? 'تعذر الانضمام إلى الغرفة')
+              : null,
         ),
       );
 
-      return await roomCubit.joinRoomById(
-        roomId: invite.roomId,
-        player: currentProfile,
-      );
+      return joinedRoom;
     } on RoomInviteException catch (e) {
       if (isClosed) {
         return null;
@@ -210,9 +269,15 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
     if (isClosed) {
       return false;
     }
+
+    final List<RoomInvite> remaining = state.incomingInvites
+        .where((RoomInvite item) => item.inviteId != inviteId)
+        .toList(growable: false);
+
     emit(
       state.copyWith(
         isResponding: true,
+        incomingInvites: List<RoomInvite>.unmodifiable(remaining),
         errorMessage: null,
         actionMessage: null,
       ),
@@ -226,14 +291,9 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
       if (isClosed) {
         return false;
       }
-      final List<RoomInvite> remaining = state.incomingInvites
-          .where((RoomInvite item) => item.inviteId != inviteId)
-          .toList(growable: false);
-
       emit(
         state.copyWith(
           isResponding: false,
-          incomingInvites: List<RoomInvite>.unmodifiable(remaining),
         ),
       );
       return true;
@@ -255,7 +315,7 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
       emit(
         state.copyWith(
           isResponding: false,
-          errorMessage: 'تعذر تجاهل الدعوة',
+          errorMessage: 'تعذر رفض الدعوة',
         ),
       );
       return false;

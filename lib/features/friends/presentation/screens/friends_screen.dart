@@ -26,8 +26,8 @@ class FriendsScreen extends StatefulWidget {
 }
 
 class _FriendsScreenState extends State<FriendsScreen> {
-  final TextEditingController _tagController = TextEditingController();
-  final FocusNode _tagFocusNode = FocusNode();
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
 
   @override
   void initState() {
@@ -40,15 +40,19 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   @override
   void dispose() {
-    _tagController.dispose();
-    _tagFocusNode.dispose();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
   void _triggerSearch() {
-    _tagFocusNode.unfocus();
+    _searchFocusNode.unfocus();
     unawaited(HapticFeedback.lightImpact());
-    context.read<FriendsCubit>().searchByTag(_tagController.text);
+    final String? currentUid = context.read<ProfileCubit>().state.profile?.uid;
+    context.read<FriendsCubit>().searchPlayers(
+          _searchController.text,
+          currentUid: currentUid,
+        );
   }
 
   Future<void> _confirmRemoveFriend(
@@ -144,8 +148,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
             ),
             children: [
               FriendSearchCard(
-                controller: _tagController,
-                focusNode: _tagFocusNode,
+                controller: _searchController,
+                focusNode: _searchFocusNode,
                 onSearch: _triggerSearch,
               ),
               const SizedBox(height: AppSpacing.lg),

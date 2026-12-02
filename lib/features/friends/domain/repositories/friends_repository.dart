@@ -3,7 +3,10 @@ import '../entities/friend_entry.dart';
 import '../entities/friend_request.dart';
 
 abstract class FriendsRepository {
-  Future<PlayerProfile?> findPlayerByTag(String playerTag);
+  Future<List<PlayerProfile>> searchPlayers(
+    String query, {
+    String? currentUid,
+  });
 
   Future<void> sendFriendRequest({
     required PlayerProfile currentUser,

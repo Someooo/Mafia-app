@@ -39,14 +39,40 @@ class RoomInviteListenerOverlay extends StatelessWidget {
 
     unawaited(HapticFeedback.mediumImpact());
     final RoomCubit roomCubit = context.read<RoomCubit>();
-    final GameRoom? joinedRoom =
-        await context.read<RoomInviteCubit>().acceptInvite(
-              invite: invite,
-              currentProfile: currentProfile,
-              roomCubit: roomCubit,
-            );
+    final RoomInviteCubit inviteCubit = context.read<RoomInviteCubit>();
+    final GameRoom? joinedRoom = await inviteCubit.acceptInvite(
+      invite: invite,
+      currentProfile: currentProfile,
+      roomCubit: roomCubit,
+    );
 
     if (joinedRoom == null) {
+      final BuildContext? navContext = navigatorKey.currentContext;
+      final String? error =
+          inviteCubit.state.errorMessage ?? roomCubit.state.errorMessage;
+      if (navContext != null && navContext.mounted && error != null) {
+        ScaffoldMessenger.maybeOf(navContext)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              backgroundColor: AppColors.charcoalCardTier2,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: AppRadius.baseAll,
+                side: const BorderSide(
+                  color: AppColors.syndicateCrimson,
+                  width: AppElevation.borderWidth,
+                ),
+              ),
+              content: Text(
+                error,
+                style: AppTypography.labelLarge.copyWith(
+                  color: AppColors.pureWhite,
+                ),
+              ),
+            ),
+          );
+      }
       return;
     }
 
@@ -106,97 +132,144 @@ class RoomInviteListenerOverlay extends StatelessWidget {
                       ),
                       child: Material(
                         color: Colors.transparent,
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          decoration: AppElevation.tier3ActiveTarget(
-                            radius: AppRadius.lg,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: AppColors.crimsonOverlay,
-                                      border: Border.all(
+                        child: RepaintBoundary(
+                          child: Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: AppElevation.tier3ActiveTarget(
+                              radius: AppRadius.lg,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: AppColors.crimsonOverlay,
+                                        border: Border.all(
+                                          color: AppColors.syndicateCrimson,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.mail_lock_outlined,
                                         color: AppColors.syndicateCrimson,
-                                        width: 1.5,
+                                        size: 18,
                                       ),
                                     ),
-                                    child: const Icon(
-                                      Icons.mail_lock_outlined,
-                                      color: AppColors.syndicateCrimson,
-                                      size: 18,
+                                    const SizedBox(
+                                      width: AppSpacing.sm + AppSpacing.xs,
                                     ),
-                                  ),
-                                  const SizedBox(
-                                    width: AppSpacing.sm + AppSpacing.xs,
-                                  ),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '${invite.senderName} يدعوك للانضمام لغرفة #${invite.roomCode}',
-                                          style: AppTypography.labelLarge
-                                              .copyWith(
-                                            color: AppColors.pureWhite,
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${invite.senderName} يدعوك للانضمام لغرفة #${invite.roomCode}',
+                                            style: AppTypography.labelLarge
+                                                .copyWith(
+                                              color: AppColors.pureWhite,
+                                            ),
                                           ),
-                                        ),
-                                        Text(
-                                          'دعوة فورية إلى طاولة اللعب الأونلاين',
-                                          style: AppTypography.labelSmall,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: AppSpacing.sm + 4),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: SizedBox(
-                                      height: 42,
-                                      child: ElevatedButton.icon(
-                                        onPressed: data.isResponding
-                                            ? null
-                                            : () => _handleAcceptInvite(
-                                                  context,
-                                                  invite,
-                                                ),
-                                        icon: const Icon(
-                                          Icons.login_rounded,
-                                          size: 16,
-                                        ),
-                                        label: const Text('انضمام الآن'),
+                                          Text(
+                                            'دعوة فورية إلى طاولة اللعب الأونلاين',
+                                            style: AppTypography.labelSmall,
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Expanded(
-                                    child: SizedBox(
-                                      height: 42,
-                                      child: OutlinedButton(
-                                        onPressed: data.isResponding
-                                            ? null
-                                            : () => _handleDeclineInvite(
-                                                  context,
-                                                  invite.inviteId,
+                                  ],
+                                ),
+                                const SizedBox(height: AppSpacing.sm + 4),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: SizedBox(
+                                        height: 42,
+                                        child: ElevatedButton(
+                                          onPressed: data.isResponding
+                                              ? null
+                                              : () => _handleAcceptInvite(
+                                                    context,
+                                                    invite,
+                                                  ),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor:
+                                                AppColors.syndicateCrimson,
+                                            disabledBackgroundColor: AppColors
+                                                .syndicateCrimson
+                                                .withValues(alpha: 0.72),
+                                            foregroundColor:
+                                                AppColors.pureWhite,
+                                            disabledForegroundColor:
+                                                AppColors.pureWhite,
+                                          ),
+                                          child: data.isResponding
+                                              ? const Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    SizedBox(
+                                                      width: 16,
+                                                      height: 16,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        color:
+                                                            AppColors.pureWhite,
+                                                      ),
+                                                    ),
+                                                    SizedBox(
+                                                      width: AppSpacing.xs,
+                                                    ),
+                                                    Text('انضمام الآن'),
+                                                  ],
+                                                )
+                                              : const Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      Icons.login_rounded,
+                                                      size: 16,
+                                                    ),
+                                                    SizedBox(
+                                                      width: AppSpacing.xs,
+                                                    ),
+                                                    Text('انضمام الآن'),
+                                                  ],
                                                 ),
-                                        child: const Text('تجاهل'),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Expanded(
+                                      child: SizedBox(
+                                        height: 42,
+                                        child: OutlinedButton(
+                                          onPressed: data.isResponding
+                                              ? null
+                                              : () => _handleDeclineInvite(
+                                                    context,
+                                                    invite.inviteId,
+                                                  ),
+                                          child: const Text('رفض'),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

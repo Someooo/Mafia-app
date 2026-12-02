@@ -1,13 +1,23 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../profile/data/models/player_profile_model.dart';
 import '../../../profile/domain/entities/player_profile.dart';
 import '../../domain/entities/friend_request.dart';
+import '../../domain/entities/player_tag_validator.dart';
 import '../../domain/exceptions/friends_exception.dart';
 import '../models/friend_entry_model.dart';
 import '../models/friend_request_model.dart';
 
 abstract class FriendsRemoteDataSource {
-  Future<PlayerProfile?> findPlayerByNormalizedTag(String normalizedTag);
+  Future<List<PlayerProfile>> findPlayersByNormalizedTag(
+    String normalizedTag, {
+    int limit = PlayerTagValidator.maxSearchResults,
+  });
+
+  Future<List<PlayerProfile>> searchPlayersByNormalizedName(
+    String normalizedName, {
+    int limit = PlayerTagValidator.maxSearchResults,
+  });
 
   Future<bool> isAlreadyFriend({
     required String currentUid,
@@ -66,40 +76,51 @@ class FirestoreFriendsRemoteDataSource implements FriendsRemoteDataSource {
     return firestore;
   }
 
-  DateTime _parseTimestamp(Object? raw) {
-    if (raw is Timestamp) {
-      return raw.toDate();
-    }
-    if (raw is int) {
-      return DateTime.fromMillisecondsSinceEpoch(raw);
-    }
-    if (raw is String) {
-      return DateTime.tryParse(raw) ?? DateTime.now();
-    }
-    return DateTime.now();
-  }
-
   @override
-  Future<PlayerProfile?> findPlayerByNormalizedTag(String normalizedTag) async {
+  Future<List<PlayerProfile>> findPlayersByNormalizedTag(
+    String normalizedTag, {
+    int limit = PlayerTagValidator.maxSearchResults,
+  }) async {
     final FirebaseFirestore firestore = _requireFirestore();
     final QuerySnapshot<Map<String, dynamic>> query = await firestore
         .collection('users')
         .where('playerTag', isEqualTo: normalizedTag)
-        .limit(1)
+        .limit(limit)
         .get();
 
-    if (query.docs.isEmpty) {
-      return null;
-    }
+    return List<PlayerProfile>.unmodifiable(
+      query.docs.map(
+        (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+            PlayerProfileModel.fromFirestore(
+          doc.id,
+          doc.data(),
+          fallbackTag: normalizedTag,
+        ).toEntity(),
+      ),
+    );
+  }
 
-    final QueryDocumentSnapshot<Map<String, dynamic>> doc = query.docs.first;
-    final Map<String, dynamic> data = doc.data();
-    return PlayerProfile(
-      uid: (data['uid'] as String?) ?? doc.id,
-      displayName: (data['displayName'] as String?) ?? 'لاعب جديد',
-      playerTag: (data['playerTag'] as String?) ?? normalizedTag,
-      isOnline: (data['isOnline'] as bool?) ?? false,
-      createdAt: _parseTimestamp(data['createdAt']),
+  @override
+  Future<List<PlayerProfile>> searchPlayersByNormalizedName(
+    String normalizedName, {
+    int limit = PlayerTagValidator.maxSearchResults,
+  }) async {
+    final FirebaseFirestore firestore = _requireFirestore();
+    final QuerySnapshot<Map<String, dynamic>> query = await firestore
+        .collection('users')
+        .where('displayNameLower', isGreaterThanOrEqualTo: normalizedName)
+        .where(
+          'displayNameLower',
+          isLessThanOrEqualTo: '$normalizedName\uf8ff',
+        )
+        .limit(limit)
+        .get();
+
+    return List<PlayerProfile>.unmodifiable(
+      query.docs.map(
+        (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+            PlayerProfileModel.fromFirestore(doc.id, doc.data()).toEntity(),
+      ),
     );
   }
 
@@ -289,7 +310,6 @@ class FirestoreFriendsRemoteDataSource implements FriendsRemoteDataSource {
     return firestore
         .collection('friend_requests')
         .where('receiverUid', isEqualTo: trimmedUid)
-        .where('status', isEqualTo: FriendRequestStatus.pending.value)
         .snapshots()
         .map((QuerySnapshot<Map<String, dynamic>> snapshot) {
       final List<FriendRequestModel> models = snapshot.docs
@@ -300,6 +320,9 @@ class FirestoreFriendsRemoteDataSource implements FriendsRemoteDataSource {
               doc.data(),
               fallbackReceiverUid: trimmedUid,
             ),
+          )
+          .where(
+            (FriendRequestModel m) => m.status == FriendRequestStatus.pending,
           )
           .toList()
         ..sort(

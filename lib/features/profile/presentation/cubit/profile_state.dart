@@ -32,14 +32,24 @@ class ProfileState {
     Object? profile = _unset,
     Object? errorMessage = _unset,
   }) {
+    final ProfileStatus resolvedStatus = status ?? this.status;
+    final PlayerProfile? resolvedProfile = identical(profile, _unset)
+        ? this.profile
+        : profile as PlayerProfile?;
+    final String? resolvedError = identical(errorMessage, _unset)
+        ? this.errorMessage
+        : errorMessage as String?;
+
+    if (resolvedStatus == ProfileStatus.loaded &&
+        resolvedProfile != null &&
+        resolvedError == null) {
+      return ProfileLoaded(profile: resolvedProfile);
+    }
+
     return ProfileState(
-      status: status ?? this.status,
-      profile: identical(profile, _unset)
-          ? this.profile
-          : profile as PlayerProfile?,
-      errorMessage: identical(errorMessage, _unset)
-          ? this.errorMessage
-          : errorMessage as String?,
+      status: resolvedStatus,
+      profile: resolvedProfile,
+      errorMessage: resolvedError,
     );
   }
 
@@ -56,4 +66,13 @@ class ProfileState {
 
   @override
   int get hashCode => Object.hash(status, profile, errorMessage);
+}
+
+class ProfileLoaded extends ProfileState {
+  const ProfileLoaded({
+    required PlayerProfile super.profile,
+  }) : super(
+          status: ProfileStatus.loaded,
+          errorMessage: null,
+        );
 }
