@@ -1,4 +1,5 @@
 import '../../../profile/domain/entities/player_profile.dart';
+import '../../domain/entities/blocked_user.dart';
 import '../../domain/entities/friend_entry.dart';
 import '../../domain/entities/friend_request.dart';
 
@@ -16,6 +17,8 @@ class FriendsState {
   const FriendsState({
     this.friends = const <FriendEntry>[],
     this.incomingRequests = const <FriendRequest>[],
+    this.blockedUids = const <String>{},
+    this.blockedUsers = const <BlockedUser>[],
     this.searchStatus = FriendSearchStatus.idle,
     this.searchResults = const <PlayerProfile>[],
     this.sendingRequestUids = const <String>{},
@@ -27,6 +30,8 @@ class FriendsState {
 
   final List<FriendEntry> friends;
   final List<FriendRequest> incomingRequests;
+  final Set<String> blockedUids;
+  final List<BlockedUser> blockedUsers;
   final FriendSearchStatus searchStatus;
   final List<PlayerProfile> searchResults;
   final Set<String> sendingRequestUids;
@@ -37,12 +42,15 @@ class FriendsState {
 
   int get incomingRequestsCount => incomingRequests.length;
   int get friendsCount => friends.length;
+  int get blockedCount => blockedUsers.length;
 
   bool get isSearching => searchStatus == FriendSearchStatus.searching;
   bool get isSendingRequest => sendingRequestUids.isNotEmpty;
 
   bool isFriend(String uid) =>
       friends.any((FriendEntry entry) => entry.uid == uid);
+
+  bool isBlocked(String uid) => blockedUids.contains(uid);
 
   bool isSendingRequestTo(String uid) => sendingRequestUids.contains(uid);
 
@@ -53,6 +61,8 @@ class FriendsState {
   FriendsState copyWith({
     List<FriendEntry>? friends,
     List<FriendRequest>? incomingRequests,
+    Set<String>? blockedUids,
+    List<BlockedUser>? blockedUsers,
     FriendSearchStatus? searchStatus,
     List<PlayerProfile>? searchResults,
     Set<String>? sendingRequestUids,
@@ -64,6 +74,8 @@ class FriendsState {
     return FriendsState(
       friends: friends ?? this.friends,
       incomingRequests: incomingRequests ?? this.incomingRequests,
+      blockedUids: blockedUids ?? this.blockedUids,
+      blockedUsers: blockedUsers ?? this.blockedUsers,
       searchStatus: searchStatus ?? this.searchStatus,
       searchResults: searchResults ?? this.searchResults,
       sendingRequestUids: sendingRequestUids ?? this.sendingRequestUids,
@@ -92,6 +104,8 @@ class FriendsState {
         other.isProcessingAction != isProcessingAction ||
         other.friends.length != friends.length ||
         other.incomingRequests.length != incomingRequests.length ||
+        other.blockedUids.length != blockedUids.length ||
+        other.blockedUsers.length != blockedUsers.length ||
         other.searchResults.length != searchResults.length ||
         other.sendingRequestUids.length != sendingRequestUids.length ||
         other.sentRequestUids.length != sentRequestUids.length) {
@@ -104,6 +118,16 @@ class FriendsState {
     }
     for (int i = 0; i < incomingRequests.length; i++) {
       if (other.incomingRequests[i] != incomingRequests[i]) {
+        return false;
+      }
+    }
+    for (final String uid in blockedUids) {
+      if (!other.blockedUids.contains(uid)) {
+        return false;
+      }
+    }
+    for (int i = 0; i < blockedUsers.length; i++) {
+      if (other.blockedUsers[i] != blockedUsers[i]) {
         return false;
       }
     }
@@ -129,6 +153,8 @@ class FriendsState {
   int get hashCode => Object.hash(
         Object.hashAll(friends),
         Object.hashAll(incomingRequests),
+        Object.hashAllUnordered(blockedUids),
+        Object.hashAll(blockedUsers),
         searchStatus,
         Object.hashAll(searchResults),
         Object.hashAllUnordered(sendingRequestUids),

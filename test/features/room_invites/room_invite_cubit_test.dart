@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:barber_sync/core/di/service_locator.dart';
 import 'package:barber_sync/core/theme/app_theme.dart';
+import 'package:barber_sync/features/friends/domain/entities/blocked_user.dart';
 import 'package:barber_sync/features/friends/domain/entities/friend_entry.dart';
 import 'package:barber_sync/features/friends/domain/entities/friend_request.dart';
+import 'package:barber_sync/features/friends/domain/entities/user_report_reason.dart';
 import 'package:barber_sync/features/friends/domain/repositories/friends_repository.dart';
 import 'package:barber_sync/features/friends/presentation/cubit/friends_cubit.dart';
 import 'package:barber_sync/features/profile/domain/entities/player_profile.dart';
@@ -178,6 +180,9 @@ class _StubProfileRepository implements ProfileRepository {
       _profile.copyWith(displayName: newName);
 
   @override
+  Future<void> deleteAccountAndData() async {}
+
+  @override
   Stream<PlayerProfile> watchCurrentProfile() =>
       Stream<PlayerProfile>.value(_profile);
 }
@@ -222,6 +227,38 @@ class _StubFriendsRepository implements FriendsRepository {
   @override
   Stream<List<FriendRequest>> watchIncomingRequests(String currentUid) =>
       Stream<List<FriendRequest>>.value(const <FriendRequest>[]);
+
+  @override
+  Stream<Set<String>> watchBlockedUids(String currentUid) =>
+      Stream<Set<String>>.value(const <String>{});
+
+  @override
+  Stream<List<BlockedUser>> watchBlockedUsers(String currentUid) =>
+      Stream<List<BlockedUser>>.value(const <BlockedUser>[]);
+
+  @override
+  Future<void> blockUser({
+    required String currentUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+  }) async {}
+
+  @override
+  Future<void> unblockUser({
+    required String currentUid,
+    required String targetUid,
+  }) async {}
+
+  @override
+  Future<void> reportUser({
+    required String reporterUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+    required UserReportReason reason,
+    String? details,
+  }) async {}
 }
 
 void main() {
@@ -309,6 +346,14 @@ void main() {
         expect(filtered.length, 2);
         expect(filtered[0].inviteId, 'inv_newest_pending');
         expect(filtered[1].inviteId, 'inv_old_pending');
+
+        final List<RoomInvite> filteredWithoutBlocked =
+            FirebaseRoomInviteRepository.filterAndSortPendingInvites(
+          raw,
+          blockedUids: const <String>{'u4'},
+        );
+        expect(filteredWithoutBlocked.length, 1);
+        expect(filteredWithoutBlocked.first.inviteId, 'inv_old_pending');
 
         final Set<String> pendingUids =
             FirebaseRoomInviteRepository.extractPendingReceiverUids(raw);

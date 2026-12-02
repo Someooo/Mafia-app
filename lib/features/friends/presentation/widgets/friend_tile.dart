@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../domain/entities/friend_entry.dart';
+import 'user_moderation_dialogs.dart';
 
 class FriendTile extends StatelessWidget {
   const FriendTile({
@@ -127,6 +128,12 @@ class FriendTile extends StatelessWidget {
                 color: AppColors.mutedSlateSilver,
               ),
               tooltip: 'حذف الصديق',
+            ),
+            UserModerationMenu(
+              key: ValueKey<String>('friend_menu_${friend.uid}'),
+              targetUid: friend.uid,
+              targetName: friend.displayName,
+              targetTag: friend.playerTag,
             ),
           ],
         ),

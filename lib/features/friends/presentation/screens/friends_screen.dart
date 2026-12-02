@@ -11,6 +11,7 @@ import '../../../profile/presentation/cubit/profile_cubit.dart';
 import '../../domain/entities/friend_entry.dart';
 import '../cubit/friends_cubit.dart';
 import '../cubit/friends_state.dart';
+import '../widgets/blocked_users_sheet.dart';
 import '../widgets/friend_search_card.dart';
 import '../widgets/friend_tile.dart';
 import '../widgets/friends_list_section.dart';
@@ -137,6 +138,30 @@ class _FriendsScreenState extends State<FriendsScreen> {
         backgroundColor: AppColors.obsidianCanvas,
         appBar: AppBar(
           title: const Text('إدارة الأصدقاء'),
+          actions: [
+            BlocSelector<FriendsCubit, FriendsState, int>(
+              selector: (FriendsState state) => state.blockedCount,
+              builder: (BuildContext context, int blockedCount) {
+                return TextButton.icon(
+                  onPressed: () {
+                    unawaited(HapticFeedback.lightImpact());
+                    BlockedUsersSheet.show(context);
+                  },
+                  icon: const Icon(
+                    Icons.block_rounded,
+                    size: 18,
+                    color: AppColors.syndicateCrimson,
+                  ),
+                  label: Text(
+                    blockedCount > 0 ? 'المحظورون ($blockedCount)' : 'المحظورون',
+                    style: AppTypography.labelMedium.copyWith(
+                      color: AppColors.pureWhite,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
         ),
         body: SafeArea(
           child: ListView(

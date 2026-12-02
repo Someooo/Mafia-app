@@ -153,8 +153,14 @@ class _BarberSyncAppState extends State<BarberSyncApp> {
       ],
       child: BlocListener<ProfileCubit, ProfileState>(
         listenWhen: (ProfileState previous, ProfileState current) =>
-            current is ProfileLoaded && current.profile != null,
+            (current.isDeleting && !previous.isDeleting) ||
+            (current is ProfileLoaded && current.profile != null),
         listener: (BuildContext context, ProfileState state) {
+          if (state.isDeleting) {
+            unawaited(_friendsCubit.reset());
+            unawaited(_roomInviteCubit.reset());
+            return;
+          }
           _bindListenersIfProfileLoaded(state);
         },
         child: MaterialApp(

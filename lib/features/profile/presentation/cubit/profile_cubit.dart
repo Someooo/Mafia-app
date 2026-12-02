@@ -9,13 +9,16 @@ import 'profile_state.dart';
 class ProfileCubit extends Cubit<ProfileState> {
   ProfileCubit({
     required ProfileRepository repository,
+    Future<void> Function()? onBeforeAccountDelete,
   })  : _repository = repository,
+        _onBeforeAccountDelete = onBeforeAccountDelete,
         super(const ProfileState());
 
   static const int minDisplayNameLength = PlayerProfile.minDisplayNameLength;
   static const int maxDisplayNameLength = PlayerProfile.maxDisplayNameLength;
 
   final ProfileRepository _repository;
+  final Future<void> Function()? _onBeforeAccountDelete;
   StreamSubscription<PlayerProfile>? _profileSubscription;
 
   Future<void> initializeProfile() async {
@@ -37,10 +40,15 @@ class ProfileCubit extends Cubit<ProfileState> {
       }
       emit(ProfileLoaded(profile: profile));
 
-      await _profileSubscription?.cancel();
+      final StreamSubscription<PlayerProfile>? previousSubscription =
+          _profileSubscription;
+      _profileSubscription = null;
+      if (previousSubscription != null) {
+        unawaited(previousSubscription.cancel());
+      }
       _profileSubscription = _repository.watchCurrentProfile().listen(
         (PlayerProfile updatedProfile) {
-          if (isClosed || state.isUpdating) {
+          if (isClosed || state.isUpdating || state.isDeleting) {
             return;
           }
           if (state is ProfileLoaded && state.profile == updatedProfile) {
@@ -108,6 +116,47 @@ class ProfileCubit extends Cubit<ProfileState> {
         ),
       );
       return false;
+    }
+  }
+
+  Future<void> deleteAccount() async {
+    if (isClosed) {
+      return;
+    }
+
+    emit(
+      state.copyWith(
+        status: ProfileStatus.deleting,
+        errorMessage: null,
+      ),
+    );
+
+    try {
+      final StreamSubscription<PlayerProfile>? activeSubscription =
+          _profileSubscription;
+      _profileSubscription = null;
+      if (activeSubscription != null) {
+        unawaited(activeSubscription.cancel());
+      }
+      final Future<void> Function()? beforeDelete = _onBeforeAccountDelete;
+      if (beforeDelete != null) {
+        await beforeDelete();
+      }
+      await _repository.deleteAccountAndData();
+      if (isClosed) {
+        return;
+      }
+      await initializeProfile();
+    } catch (_) {
+      if (isClosed) {
+        return;
+      }
+      emit(
+        state.copyWith(
+          status: ProfileStatus.error,
+          errorMessage: 'تعذر حذف الحساب والبيانات حالياً',
+        ),
+      );
     }
   }
 

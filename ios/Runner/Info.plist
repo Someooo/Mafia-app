@@ -50,8 +50,8 @@
 		<key>UIViewControllerBasedStatusBarAppearance</key>
 		<false/>
 		<key>NSCameraUsageDescription</key>
-		<string>يحتاج التطبيق إلى الكاميرا لمسح رمز QR والانضمام إلى غرفة اللعب</string>
+		<string>يحتاج التطبيق إلى الكاميرا لمسح رمز QR والانضمام السريع إلى غرف اللعب</string>
 		<key>NSMicrophoneUsageDescription</key>
-		<string>يحتاج التطبيق إلى الميكروفون لتسجيل التوجيهات الصوتية المخصصة لليدر اللعبة</string>
+		<string>يحتاج التطبيق إلى الميكروفون لتسجيل صوت الليدر مخصصاً لجلسات اللعب المحلية على جهازك</string>
 	</dict>
 </plist>

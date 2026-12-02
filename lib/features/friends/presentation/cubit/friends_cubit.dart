@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../profile/domain/entities/player_profile.dart';
+import '../../domain/entities/blocked_user.dart';
 import '../../domain/entities/friend_entry.dart';
 import '../../domain/entities/friend_request.dart';
 import '../../domain/entities/player_tag_validator.dart';
+import '../../domain/entities/user_report_reason.dart';
 import '../../domain/exceptions/friends_exception.dart';
 import '../../domain/repositories/friends_repository.dart';
 import 'friends_state.dart';
@@ -19,6 +21,7 @@ class FriendsCubit extends Cubit<FriendsState> {
   final FriendsRepository _repository;
   StreamSubscription<List<FriendEntry>>? _friendsSubscription;
   StreamSubscription<List<FriendRequest>>? _requestsSubscription;
+  StreamSubscription<List<BlockedUser>>? _blockedUsersSubscription;
   String? _watchedUid;
 
   void watchFriends(String currentUid) {
@@ -38,9 +41,12 @@ class FriendsCubit extends Cubit<FriendsState> {
         if (isClosed) {
           return;
         }
+        final List<FriendEntry> filtered = updatedFriends
+            .where((FriendEntry f) => !state.blockedUids.contains(f.uid))
+            .toList(growable: false);
         emit(
           state.copyWith(
-            friends: List<FriendEntry>.unmodifiable(updatedFriends),
+            friends: List<FriendEntry>.unmodifiable(filtered),
           ),
         );
       },
@@ -54,14 +60,78 @@ class FriendsCubit extends Cubit<FriendsState> {
         if (isClosed) {
           return;
         }
+        final List<FriendRequest> filtered = updatedRequests
+            .where(
+              (FriendRequest r) => !state.blockedUids.contains(r.senderUid),
+            )
+            .toList(growable: false);
         emit(
           state.copyWith(
-            incomingRequests: List<FriendRequest>.unmodifiable(updatedRequests),
+            incomingRequests: List<FriendRequest>.unmodifiable(filtered),
           ),
         );
       },
       onError: (_) {},
     );
+
+    _blockedUsersSubscription?.cancel();
+    _blockedUsersSubscription =
+        _repository.watchBlockedUsers(trimmedUid).listen(
+      (List<BlockedUser> updatedBlocked) {
+        if (isClosed) {
+          return;
+        }
+        final Set<String> blockedUids = Set<String>.unmodifiable(
+          updatedBlocked.map((BlockedUser u) => u.uid),
+        );
+        final List<PlayerProfile> filteredSearch = state.searchResults
+            .where((PlayerProfile p) => !blockedUids.contains(p.uid))
+            .toList(growable: false);
+        final List<FriendRequest> filteredRequests = state.incomingRequests
+            .where((FriendRequest r) => !blockedUids.contains(r.senderUid))
+            .toList(growable: false);
+        final List<FriendEntry> filteredFriends = state.friends
+            .where((FriendEntry f) => !blockedUids.contains(f.uid))
+            .toList(growable: false);
+        emit(
+          state.copyWith(
+            blockedUsers: List<BlockedUser>.unmodifiable(updatedBlocked),
+            blockedUids: blockedUids,
+            searchResults: List<PlayerProfile>.unmodifiable(filteredSearch),
+            incomingRequests:
+                List<FriendRequest>.unmodifiable(filteredRequests),
+            friends: List<FriendEntry>.unmodifiable(filteredFriends),
+          ),
+        );
+      },
+      onError: (_) {},
+    );
+  }
+
+  Future<void> stopListening() async {
+    _watchedUid = null;
+    final StreamSubscription<List<FriendEntry>>? friendsSub =
+        _friendsSubscription;
+    final StreamSubscription<List<FriendRequest>>? requestsSub =
+        _requestsSubscription;
+    final StreamSubscription<List<BlockedUser>>? blockedSub =
+        _blockedUsersSubscription;
+    _friendsSubscription = null;
+    _requestsSubscription = null;
+    _blockedUsersSubscription = null;
+
+    await Future.wait(<Future<void>>[
+      if (friendsSub != null) friendsSub.cancel(),
+      if (requestsSub != null) requestsSub.cancel(),
+      if (blockedSub != null) blockedSub.cancel(),
+    ]);
+  }
+
+  Future<void> reset() async {
+    await stopListening();
+    if (!isClosed) {
+      emit(const FriendsState());
+    }
   }
 
   void clearSearch() {
@@ -111,13 +181,17 @@ class FriendsCubit extends Cubit<FriendsState> {
     );
 
     try {
-      final List<PlayerProfile> matches = await _repository.searchPlayers(
+      final List<PlayerProfile> rawMatches = await _repository.searchPlayers(
         trimmed,
         currentUid: currentUid ?? _watchedUid,
       );
       if (isClosed) {
         return;
       }
+      final List<PlayerProfile> matches = rawMatches
+          .where((PlayerProfile p) => !state.blockedUids.contains(p.uid))
+          .toList(growable: false);
+
       if (matches.isEmpty) {
         emit(
           state.copyWith(
@@ -398,10 +472,216 @@ class FriendsCubit extends Cubit<FriendsState> {
     }
   }
 
+  Future<bool> blockUser({
+    required String currentUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+  }) async {
+    if (isClosed) {
+      return false;
+    }
+    emit(
+      state.copyWith(
+        isProcessingAction: true,
+        errorMessage: null,
+        actionMessage: null,
+      ),
+    );
+
+    try {
+      await _repository.blockUser(
+        currentUid: currentUid,
+        targetUid: targetUid,
+        targetName: targetName,
+        targetTag: targetTag,
+      );
+      if (isClosed) {
+        return false;
+      }
+
+      final Set<String> nextBlockedUids = Set<String>.from(state.blockedUids)
+        ..add(targetUid);
+      final List<PlayerProfile> remainingSearch = state.searchResults
+          .where((PlayerProfile p) => p.uid != targetUid)
+          .toList(growable: false);
+      final List<FriendEntry> remainingFriends = state.friends
+          .where((FriendEntry f) => f.uid != targetUid)
+          .toList(growable: false);
+      final List<FriendRequest> remainingRequests = state.incomingRequests
+          .where((FriendRequest r) => r.senderUid != targetUid)
+          .toList(growable: false);
+
+      emit(
+        state.copyWith(
+          isProcessingAction: false,
+          blockedUids: Set<String>.unmodifiable(nextBlockedUids),
+          searchResults: List<PlayerProfile>.unmodifiable(remainingSearch),
+          friends: List<FriendEntry>.unmodifiable(remainingFriends),
+          incomingRequests:
+              List<FriendRequest>.unmodifiable(remainingRequests),
+          actionMessage: 'تم حظر اللاعب',
+          errorMessage: null,
+        ),
+      );
+      return true;
+    } on FriendsException catch (e) {
+      if (isClosed) {
+        return false;
+      }
+      emit(
+        state.copyWith(
+          isProcessingAction: false,
+          errorMessage: e.message,
+        ),
+      );
+      return false;
+    } catch (_) {
+      if (isClosed) {
+        return false;
+      }
+      emit(
+        state.copyWith(
+          isProcessingAction: false,
+          errorMessage: 'تعذر حظر اللاعب حالياً',
+        ),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> unblockUser({
+    required String currentUid,
+    required String targetUid,
+  }) async {
+    if (isClosed) {
+      return false;
+    }
+    emit(
+      state.copyWith(
+        isProcessingAction: true,
+        errorMessage: null,
+        actionMessage: null,
+      ),
+    );
+
+    try {
+      await _repository.unblockUser(
+        currentUid: currentUid,
+        targetUid: targetUid,
+      );
+      if (isClosed) {
+        return false;
+      }
+
+      final Set<String> nextBlockedUids = Set<String>.from(state.blockedUids)
+        ..remove(targetUid);
+      final List<BlockedUser> nextBlockedUsers = state.blockedUsers
+          .where((BlockedUser u) => u.uid != targetUid)
+          .toList(growable: false);
+
+      emit(
+        state.copyWith(
+          isProcessingAction: false,
+          blockedUids: Set<String>.unmodifiable(nextBlockedUids),
+          blockedUsers: List<BlockedUser>.unmodifiable(nextBlockedUsers),
+          actionMessage: 'تم إلغاء الحظر بنجاح',
+          errorMessage: null,
+        ),
+      );
+      return true;
+    } on FriendsException catch (e) {
+      if (isClosed) {
+        return false;
+      }
+      emit(
+        state.copyWith(
+          isProcessingAction: false,
+          errorMessage: e.message,
+        ),
+      );
+      return false;
+    } catch (_) {
+      if (isClosed) {
+        return false;
+      }
+      emit(
+        state.copyWith(
+          isProcessingAction: false,
+          errorMessage: 'تعذر إلغاء الحظر حالياً',
+        ),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> reportUser({
+    required String reporterUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+    required UserReportReason reason,
+    String? details,
+  }) async {
+    if (isClosed) {
+      return false;
+    }
+    emit(
+      state.copyWith(
+        isProcessingAction: true,
+        errorMessage: null,
+        actionMessage: null,
+      ),
+    );
+
+    try {
+      await _repository.reportUser(
+        reporterUid: reporterUid,
+        targetUid: targetUid,
+        targetName: targetName,
+        targetTag: targetTag,
+        reason: reason,
+        details: details,
+      );
+      if (isClosed) {
+        return false;
+      }
+      emit(
+        state.copyWith(
+          isProcessingAction: false,
+          actionMessage: 'تم إرسال البلاغ بنجاح',
+          errorMessage: null,
+        ),
+      );
+      return true;
+    } on FriendsException catch (e) {
+      if (isClosed) {
+        return false;
+      }
+      emit(
+        state.copyWith(
+          isProcessingAction: false,
+          errorMessage: e.message,
+        ),
+      );
+      return false;
+    } catch (_) {
+      if (isClosed) {
+        return false;
+      }
+      emit(
+        state.copyWith(
+          isProcessingAction: false,
+          errorMessage: 'تعذر إرسال البلاغ حالياً',
+        ),
+      );
+      return false;
+    }
+  }
+
   @override
   Future<void> close() async {
-    await _friendsSubscription?.cancel();
-    await _requestsSubscription?.cancel();
+    await stopListening();
     return super.close();
   }
 }

@@ -13,6 +13,7 @@ import '../../domain/entities/player_tag_validator.dart';
 import '../cubit/friends_cubit.dart';
 import '../cubit/friends_state.dart';
 import 'friend_tile.dart';
+import 'user_moderation_dialogs.dart';
 
 class UpperCaseTextFormatter extends TextInputFormatter {
   const UpperCaseTextFormatter();
@@ -319,6 +320,12 @@ class _SearchResultTile extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.sm),
             _SearchResultActionButton(player: player),
+            UserModerationMenu(
+              key: ValueKey<String>('search_menu_${player.uid}'),
+              targetUid: player.uid,
+              targetName: player.displayName,
+              targetTag: player.playerTag,
+            ),
           ],
         ),
       ),

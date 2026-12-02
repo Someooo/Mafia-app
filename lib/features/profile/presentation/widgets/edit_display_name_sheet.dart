@@ -10,6 +10,12 @@ import '../../../../core/theme/app_typography.dart';
 import '../../domain/entities/player_profile.dart';
 import '../cubit/profile_cubit.dart';
 import '../cubit/profile_state.dart';
+import 'privacy_policy_sheet.dart';
+
+enum ProfileSheetResult {
+  updatedName,
+  deletedAccount,
+}
 
 class EditDisplayNameSheet extends StatefulWidget {
   const EditDisplayNameSheet({
@@ -19,13 +25,14 @@ class EditDisplayNameSheet extends StatefulWidget {
 
   final String initialName;
 
-  static Future<bool?> show(
+  static Future<ProfileSheetResult?> show(
     BuildContext context, {
     required String initialName,
   }) async {
     final ProfileCubit profileCubit = context.read<ProfileCubit>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    final bool? updated = await showModalBottomSheet<bool>(
+    final ProfileSheetResult? result =
+        await showModalBottomSheet<ProfileSheetResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.charcoalCardTier2,
@@ -36,7 +43,12 @@ class EditDisplayNameSheet extends StatefulWidget {
       ),
     );
 
-    if (updated == true && context.mounted) {
+    if (result != null && context.mounted) {
+      final String feedbackMessage =
+          result == ProfileSheetResult.deletedAccount
+              ? 'تم حذف حسابك وبياناتك بنجاح'
+              : 'تم تحديث الاسم بنجاح';
+
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -51,7 +63,7 @@ class EditDisplayNameSheet extends StatefulWidget {
               ),
             ),
             content: Text(
-              'تم تحديث الاسم بنجاح',
+              feedbackMessage,
               style: AppTypography.labelLarge.copyWith(
                 color: AppColors.pureWhite,
               ),
@@ -60,7 +72,7 @@ class EditDisplayNameSheet extends StatefulWidget {
         );
     }
 
-    return updated;
+    return result;
   }
 
   @override
@@ -108,7 +120,7 @@ class _EditDisplayNameSheetState extends State<EditDisplayNameSheet> {
     }
     if (success) {
       unawaited(HapticFeedback.lightImpact());
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(ProfileSheetResult.updatedName);
     } else {
       setState(() {
         _validationError =
@@ -117,10 +129,64 @@ class _EditDisplayNameSheetState extends State<EditDisplayNameSheet> {
     }
   }
 
+  Future<void> _confirmAndDeleteAccount() async {
+    _nameFocusNode.unfocus();
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      barrierColor: AppColors.backdropScrim,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('حذف الحساب نهائياً'),
+          content: const Text(
+            'هل أنت متأكد من حذف حسابك وجميع بياناتك نهائياً؟ لا يمكن التراجع عن هذا الإجراء',
+          ),
+          actions: [
+            OutlinedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.syndicateCrimson,
+                foregroundColor: AppColors.pureWhite,
+              ),
+              child: const Text('تأكيد الحذف'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _validationError = null;
+    });
+
+    final ProfileCubit cubit = context.read<ProfileCubit>();
+    await cubit.deleteAccount();
+    if (!mounted) {
+      return;
+    }
+
+    if (!cubit.state.hasError) {
+      unawaited(HapticFeedback.mediumImpact());
+      Navigator.of(context).pop(ProfileSheetResult.deletedAccount);
+    } else {
+      setState(() {
+        _validationError =
+            cubit.state.errorMessage ?? 'تعذر حذف الحساب والبيانات حالياً';
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.margin,
         AppSpacing.md,
@@ -192,61 +258,155 @@ class _EditDisplayNameSheetState extends State<EditDisplayNameSheet> {
             onSubmitted: (_) => _submitName(),
           ),
           const SizedBox(height: AppSpacing.md),
-          BlocSelector<ProfileCubit, ProfileState, bool>(
-            selector: (ProfileState state) => state.isUpdating,
-            builder: (BuildContext context, bool isUpdating) {
-              return Row(
+          BlocSelector<ProfileCubit, ProfileState,
+              ({bool isUpdating, bool isDeleting})>(
+            selector: (ProfileState state) => (
+              isUpdating: state.isUpdating,
+              isDeleting: state.isDeleting,
+            ),
+            builder: (BuildContext context, status) {
+              final bool isBusy = status.isUpdating || status.isDeleting;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed:
-                            isUpdating ? null : () => Navigator.of(context).pop(),
-                        child: const Text('إلغاء'),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: OutlinedButton(
+                            onPressed: isBusy
+                                ? null
+                                : () => Navigator.of(context).pop(),
+                            child: const Text('إلغاء'),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: ElevatedButton(
+                            onPressed: isBusy ? null : _submitName,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.syndicateCrimson,
+                              disabledBackgroundColor: AppColors
+                                  .syndicateCrimson
+                                  .withValues(alpha: 0.72),
+                              foregroundColor: AppColors.pureWhite,
+                              disabledForegroundColor: AppColors.pureWhite,
+                            ),
+                            child: status.isUpdating
+                                ? const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.pureWhite,
+                                        ),
+                                      ),
+                                      SizedBox(width: AppSpacing.sm),
+                                      Text('حفظ'),
+                                    ],
+                                  )
+                                : const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.check_rounded, size: 20),
+                                      SizedBox(width: AppSpacing.xs),
+                                      Text('حفظ'),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  const Divider(color: AppColors.rosterDivider),
+                  const SizedBox(height: AppSpacing.md),
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: isBusy
+                          ? null
+                          : () {
+                              _nameFocusNode.unfocus();
+                              PrivacyPolicySheet.show(context);
+                            },
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: AppColors.charcoalCardTier1,
+                        foregroundColor: AppColors.pureWhite,
+                        side: const BorderSide(
+                          color: AppColors.borderRaised,
+                          width: AppElevation.borderWidth,
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.privacy_tip_outlined,
+                            size: 20,
+                            color: AppColors.mutedSlateSilver,
+                          ),
+                          SizedBox(width: AppSpacing.xs),
+                          Flexible(
+                            child: Text(
+                              'سياسة الخصوصية وشروط الاستخدام',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: ElevatedButton(
-                        onPressed: isUpdating ? null : _submitName,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.syndicateCrimson,
-                          disabledBackgroundColor:
-                              AppColors.syndicateCrimson.withValues(alpha: 0.72),
-                          foregroundColor: AppColors.pureWhite,
-                          disabledForegroundColor: AppColors.pureWhite,
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: isBusy ? null : _confirmAndDeleteAccount,
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: AppColors.crimsonOverlay,
+                        foregroundColor: AppColors.syndicateCrimson,
+                        side: const BorderSide(
+                          color: AppColors.syndicateCrimson,
+                          width: AppElevation.borderWidth,
                         ),
-                        child: isUpdating
-                            ? const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.pureWhite,
-                                    ),
-                                  ),
-                                  SizedBox(width: AppSpacing.sm),
-                                  Text('حفظ'),
-                                ],
-                              )
-                            : const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.check_rounded, size: 20),
-                                  SizedBox(width: AppSpacing.xs),
-                                  Text('حفظ'),
-                                ],
-                              ),
                       ),
+                      child: status.isDeleting
+                          ? const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.syndicateCrimson,
+                                  ),
+                                ),
+                                SizedBox(width: AppSpacing.sm),
+                                Text('حذف حسابي وبياناتي نهائياً'),
+                              ],
+                            )
+                          : const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.delete_forever_outlined, size: 20),
+                                SizedBox(width: AppSpacing.xs),
+                                Text('حذف حسابي وبياناتي نهائياً'),
+                              ],
+                            ),
                     ),
                   ),
                 ],

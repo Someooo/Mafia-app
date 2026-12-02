@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../friends/domain/entities/friend_entry.dart';
@@ -75,13 +77,15 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
   }
 
   static List<RoomInvite> filterAndSortPendingInvites(
-    Iterable<RoomInvite> rawInvites,
-  ) {
+    Iterable<RoomInvite> rawInvites, {
+    Set<String> blockedUids = const <String>{},
+  }) {
     final List<RoomInvite> pending = rawInvites
         .where(
           (RoomInvite invite) =>
               invite.status == RoomInviteStatus.pending &&
-              invite.roomId.isNotEmpty,
+              invite.roomId.isNotEmpty &&
+              !blockedUids.contains(invite.senderUid),
         )
         .toList()
       ..sort(
@@ -240,19 +244,87 @@ class FirebaseRoomInviteRepository implements RoomInviteRepository {
       return Stream<List<RoomInvite>>.value(const <RoomInvite>[]);
     }
 
-    return firestore
-        .collection('room_invites')
-        .where('receiverUid', isEqualTo: trimmedUid)
-        .snapshots()
-        .map((QuerySnapshot<Map<String, dynamic>> snapshot) {
-      final Iterable<RoomInvite> parsed = snapshot.docs.map(
-        (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
-            mapDocumentToInvite(doc.id, doc.data()),
+    final StreamController<List<RoomInvite>> controller =
+        StreamController<List<RoomInvite>>();
+    List<RoomInvite> latestRawInvites = const <RoomInvite>[];
+    Set<String> latestBlockedUids = const <String>{};
+    bool hasInvitesSnapshot = false;
+
+    void emitFiltered() {
+      if (!hasInvitesSnapshot || controller.isClosed) {
+        return;
+      }
+      controller.add(
+        filterAndSortPendingInvites(
+          latestRawInvites,
+          blockedUids: latestBlockedUids,
+        ),
       );
-      return filterAndSortPendingInvites(parsed);
-    }).handleError((Object error, StackTrace stackTrace) {
-      Error.throwWithStackTrace(mapStreamError(error), stackTrace);
-    });
+    }
+
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? invitesSub;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? blockedSub;
+
+    controller.onListen = () {
+      blockedSub = firestore
+          .collection('users')
+          .doc(trimmedUid)
+          .collection('blocked_users')
+          .snapshots()
+          .listen(
+        (QuerySnapshot<Map<String, dynamic>> snapshot) {
+          final Set<String> blocked = <String>{};
+          for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+              in snapshot.docs) {
+            final String uid =
+                (doc.data()['uid'] as String?)?.trim() ?? doc.id;
+            if (uid.isNotEmpty) {
+              blocked.add(uid);
+            }
+          }
+          latestBlockedUids = Set<String>.unmodifiable(blocked);
+          emitFiltered();
+        },
+        onError: (_) {},
+      );
+
+      invitesSub = firestore
+          .collection('room_invites')
+          .where('receiverUid', isEqualTo: trimmedUid)
+          .snapshots()
+          .listen(
+        (QuerySnapshot<Map<String, dynamic>> snapshot) {
+          latestRawInvites = snapshot.docs
+              .map(
+                (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+                    mapDocumentToInvite(doc.id, doc.data()),
+              )
+              .toList(growable: false);
+          hasInvitesSnapshot = true;
+          emitFiltered();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!controller.isClosed) {
+            controller.addError(mapStreamError(error), stackTrace);
+          }
+        },
+      );
+    };
+
+    controller.onCancel = () async {
+      final StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
+          activeInvitesSub = invitesSub;
+      final StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
+          activeBlockedSub = blockedSub;
+      invitesSub = null;
+      blockedSub = null;
+      await Future.wait(<Future<void>>[
+        if (activeInvitesSub != null) activeInvitesSub.cancel(),
+        if (activeBlockedSub != null) activeBlockedSub.cancel(),
+      ]);
+    };
+
+    return controller.stream;
   }
 
   @override

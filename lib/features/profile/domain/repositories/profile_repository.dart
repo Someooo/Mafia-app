@@ -5,5 +5,7 @@ abstract class ProfileRepository {
 
   Future<PlayerProfile> updateDisplayName(String newName);
 
+  Future<void> deleteAccountAndData();
+
   Stream<PlayerProfile> watchCurrentProfile();
 }

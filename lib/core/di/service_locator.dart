@@ -26,7 +26,16 @@ void setupServiceLocator() {
   }
   if (!sl.isRegistered<ProfileCubit>()) {
     sl.registerLazySingleton<ProfileCubit>(
-      () => ProfileCubit(repository: sl<ProfileRepository>()),
+      () => ProfileCubit(
+        repository: sl<ProfileRepository>(),
+        onBeforeAccountDelete: () async {
+          await Future.wait(<Future<void>>[
+            if (sl.isRegistered<FriendsCubit>()) sl<FriendsCubit>().reset(),
+            if (sl.isRegistered<RoomInviteCubit>())
+              sl<RoomInviteCubit>().reset(),
+          ]);
+        },
+      ),
     );
   }
   if (!sl.isRegistered<FriendsRepository>()) {

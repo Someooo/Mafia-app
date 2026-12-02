@@ -23,6 +23,16 @@ service cloud.firestore {
         allow write: if isAuthenticated() &&
           (request.auth.uid == uid || request.auth.uid == friendUid);
       }
+
+      match /blocked_users/{blockedUid} {
+        allow read, write: if isAuthenticated() && request.auth.uid == uid;
+      }
+    }
+
+    match /user_reports/{reportId} {
+      allow create: if isAuthenticated() &&
+        request.auth.uid == request.resource.data.reporterUid;
+      allow read, update, delete: if false;
     }
 
     match /friend_requests/{reqId} {

@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:barber_sync/core/theme/app_theme.dart';
 import 'package:barber_sync/features/friends/data/datasources/friends_remote_data_source.dart';
+import 'package:barber_sync/features/friends/data/models/blocked_user_model.dart';
 import 'package:barber_sync/features/friends/data/models/friend_entry_model.dart';
 import 'package:barber_sync/features/friends/data/models/friend_request_model.dart';
 import 'package:barber_sync/features/friends/data/repositories/firebase_friends_repository.dart';
+import 'package:barber_sync/features/friends/domain/entities/blocked_user.dart';
 import 'package:barber_sync/features/friends/domain/entities/friend_entry.dart';
 import 'package:barber_sync/features/friends/domain/entities/friend_request.dart';
 import 'package:barber_sync/features/friends/domain/entities/player_tag_validator.dart';
+import 'package:barber_sync/features/friends/domain/entities/user_report_reason.dart';
 import 'package:barber_sync/features/friends/domain/exceptions/friends_exception.dart';
 import 'package:barber_sync/features/friends/domain/repositories/friends_repository.dart';
 import 'package:barber_sync/features/friends/presentation/cubit/friends_cubit.dart';
@@ -16,6 +19,8 @@ import 'package:barber_sync/features/friends/presentation/screens/friends_screen
 import 'package:barber_sync/features/profile/domain/entities/player_profile.dart';
 import 'package:barber_sync/features/profile/domain/repositories/profile_repository.dart';
 import 'package:barber_sync/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:barber_sync/features/room_invites/data/repositories/firebase_room_invite_repository.dart';
+import 'package:barber_sync/features/room_invites/domain/entities/room_invite.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +32,9 @@ class FakeFriendsRemoteDataSource implements FriendsRemoteDataSource {
             List<PlayerProfile>.from(directory ?? const <PlayerProfile>[]);
 
   final List<PlayerProfile> _directory;
+  final Map<String, BlockedUserModel> _blockedByUid =
+      <String, BlockedUserModel>{};
+  final List<Map<String, dynamic>> createdReports = <Map<String, dynamic>>[];
 
   @override
   Future<List<PlayerProfile>> findPlayersByNormalizedTag(
@@ -98,6 +106,59 @@ class FakeFriendsRemoteDataSource implements FriendsRemoteDataSource {
     String currentUid,
   ) =>
       Stream<List<FriendRequestModel>>.value(const <FriendRequestModel>[]);
+
+  @override
+  Future<Set<String>> getBlockedUids(String currentUid) async {
+    return Set<String>.unmodifiable(_blockedByUid.keys);
+  }
+
+  @override
+  Stream<List<BlockedUserModel>> watchBlockedUserModels(String currentUid) =>
+      Stream<List<BlockedUserModel>>.value(
+        List<BlockedUserModel>.unmodifiable(_blockedByUid.values),
+      );
+
+  @override
+  Future<void> blockUserAtomically({
+    required String currentUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+  }) async {
+    _blockedByUid[targetUid] = BlockedUserModel(
+      uid: targetUid,
+      displayName: targetName,
+      playerTag: targetTag,
+      blockedAt: DateTime(2026, 12, 2),
+    );
+  }
+
+  @override
+  Future<void> unblockUser({
+    required String currentUid,
+    required String targetUid,
+  }) async {
+    _blockedByUid.remove(targetUid);
+  }
+
+  @override
+  Future<void> createUserReport({
+    required String reporterUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+    required UserReportReason reason,
+    String? details,
+  }) async {
+    createdReports.add(<String, dynamic>{
+      'reporterUid': reporterUid,
+      'targetUid': targetUid,
+      'targetName': targetName,
+      'targetTag': targetTag,
+      'reason': reason.value,
+      'details': (details ?? '').trim(),
+    });
+  }
 }
 
 class FakeFriendsRepository implements FriendsRepository {
@@ -105,22 +166,33 @@ class FakeFriendsRepository implements FriendsRepository {
     List<PlayerProfile>? directory,
     List<FriendEntry>? initialFriends,
     List<FriendRequest>? initialRequests,
+    List<BlockedUser>? initialBlockedUsers,
   })  : _directory =
             List<PlayerProfile>.from(directory ?? const <PlayerProfile>[]),
         _friends =
             List<FriendEntry>.from(initialFriends ?? const <FriendEntry>[]),
         _requests = List<FriendRequest>.from(
           initialRequests ?? const <FriendRequest>[],
+        ),
+        _blockedUsers = List<BlockedUser>.from(
+          initialBlockedUsers ?? const <BlockedUser>[],
         );
 
   final List<PlayerProfile> _directory;
   final List<FriendEntry> _friends;
   final List<FriendRequest> _requests;
+  final List<BlockedUser> _blockedUsers;
+  final List<Map<String, dynamic>> submittedReports = <Map<String, dynamic>>[];
 
   final StreamController<List<FriendEntry>> _friendsController =
       StreamController<List<FriendEntry>>.broadcast();
   final StreamController<List<FriendRequest>> _requestsController =
       StreamController<List<FriendRequest>>.broadcast();
+  final StreamController<List<BlockedUser>> _blockedController =
+      StreamController<List<BlockedUser>>.broadcast();
+
+  Set<String> get _blockedUidSet =>
+      _blockedUsers.map((BlockedUser u) => u.uid).toSet();
 
   void _emitFriends() {
     if (!_friendsController.isClosed) {
@@ -130,13 +202,22 @@ class FakeFriendsRepository implements FriendsRepository {
 
   void _emitRequests() {
     if (!_requestsController.isClosed) {
+      final Set<String> blocked = _blockedUidSet;
       _requestsController.add(
         List<FriendRequest>.unmodifiable(
           _requests.where(
-            (FriendRequest r) => r.status == FriendRequestStatus.pending,
+            (FriendRequest r) =>
+                r.status == FriendRequestStatus.pending &&
+                !blocked.contains(r.senderUid),
           ),
         ),
       );
+    }
+  }
+
+  void _emitBlocked() {
+    if (!_blockedController.isClosed) {
+      _blockedController.add(List<BlockedUser>.unmodifiable(_blockedUsers));
     }
   }
 
@@ -165,6 +246,7 @@ class FakeFriendsRepository implements FriendsRepository {
       tagMatches: tagMatches,
       nameMatches: nameMatches,
       excludeUid: currentUid,
+      blockedUids: _blockedUidSet,
       limit: PlayerTagValidator.maxSearchResults,
     );
   }
@@ -178,6 +260,12 @@ class FakeFriendsRepository implements FriendsRepository {
       currentUser: currentUser,
       targetPlayer: targetPlayer,
     );
+
+    if (_blockedUidSet.contains(targetPlayer.uid)) {
+      throw const FriendsException(
+        'لا يمكنك إرسال طلب صداقة للاعب قمت بحظره',
+      );
+    }
 
     if (_friends.any((FriendEntry f) => f.uid == targetPlayer.uid)) {
       throw const FriendsException('هذا اللاعب موجود بالفعل في قائمة أصدقائك');
@@ -263,9 +351,82 @@ class FakeFriendsRepository implements FriendsRepository {
     return _requestsController.stream;
   }
 
+  @override
+  Stream<Set<String>> watchBlockedUids(String currentUid) {
+    return watchBlockedUsers(currentUid).map(
+      (List<BlockedUser> users) => Set<String>.unmodifiable(
+        users.map((BlockedUser u) => u.uid),
+      ),
+    );
+  }
+
+  @override
+  Stream<List<BlockedUser>> watchBlockedUsers(String currentUid) {
+    Future<void>.microtask(_emitBlocked);
+    return _blockedController.stream;
+  }
+
+  @override
+  Future<void> blockUser({
+    required String currentUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+  }) async {
+    _blockedUsers.removeWhere((BlockedUser u) => u.uid == targetUid);
+    _blockedUsers.add(
+      BlockedUser(
+        uid: targetUid,
+        displayName: targetName,
+        playerTag: targetTag,
+        blockedAt: DateTime(2026, 12, 2),
+      ),
+    );
+    _friends.removeWhere((FriendEntry f) => f.uid == targetUid);
+    for (int i = 0; i < _requests.length; i++) {
+      final FriendRequest r = _requests[i];
+      if ((r.senderUid == currentUid && r.receiverUid == targetUid) ||
+          (r.senderUid == targetUid && r.receiverUid == currentUid)) {
+        _requests[i] = r.copyWith(status: FriendRequestStatus.declined);
+      }
+    }
+    _emitBlocked();
+    _emitFriends();
+    _emitRequests();
+  }
+
+  @override
+  Future<void> unblockUser({
+    required String currentUid,
+    required String targetUid,
+  }) async {
+    _blockedUsers.removeWhere((BlockedUser u) => u.uid == targetUid);
+    _emitBlocked();
+  }
+
+  @override
+  Future<void> reportUser({
+    required String reporterUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+    required UserReportReason reason,
+    String? details,
+  }) async {
+    submittedReports.add(<String, dynamic>{
+      'reporterUid': reporterUid,
+      'targetUid': targetUid,
+      'targetName': targetName,
+      'targetTag': targetTag,
+      'reason': reason.value,
+      'details': (details ?? '').trim(),
+    });
+  }
+
   Future<void> dispose() async {
     await _friendsController.close();
     await _requestsController.close();
+    await _blockedController.close();
   }
 }
 
@@ -280,6 +441,9 @@ class _StubProfileRepository implements ProfileRepository {
   @override
   Future<PlayerProfile> updateDisplayName(String newName) async =>
       _profile.copyWith(displayName: newName);
+
+  @override
+  Future<void> deleteAccountAndData() async {}
 
   @override
   Stream<PlayerProfile> watchCurrentProfile() =>
@@ -319,7 +483,7 @@ void main() {
     createdAt: DateTime(2026, 11, 30),
   );
 
-  group('Friends Domain, Models, Dual Search & Cubit Tests', () {
+  group('Friends Domain, Models, Dual Search & Moderation Tests', () {
     test(
       'FriendEntryModel and FriendRequestModel serialize and map cleanly to domain entities',
       () {
@@ -358,7 +522,7 @@ void main() {
     );
 
     test(
-      'FirebaseFriendsRepository.searchPlayers supports lowercase/mixed-case name, Arabic name, #playerTag, deduplication, and excludes self',
+      'FirebaseFriendsRepository.searchPlayers supports lowercase/mixed-case name, Arabic name, #playerTag, deduplication, excludes self, and excludes blocked users until unblocked',
       () async {
         final FakeFriendsRemoteDataSource remote = FakeFriendsRemoteDataSource(
           directory: <PlayerProfile>[
@@ -390,12 +554,27 @@ void main() {
         );
         expect(englishMatches, equals(<PlayerProfile>[samiPlayer]));
 
-        final List<PlayerProfile> mixedCaseMatches =
-            await repository.searchPlayers(
+        await repository.blockUser(
+          currentUid: currentUser.uid,
+          targetUid: samiPlayer.uid,
+          targetName: samiPlayer.displayName,
+          targetTag: samiPlayer.playerTag,
+        );
+        final List<PlayerProfile> afterBlock = await repository.searchPlayers(
+          'sami',
+          currentUid: currentUser.uid,
+        );
+        expect(afterBlock, isEmpty);
+
+        await repository.unblockUser(
+          currentUid: currentUser.uid,
+          targetUid: samiPlayer.uid,
+        );
+        final List<PlayerProfile> afterUnblock = await repository.searchPlayers(
           'SaMi',
           currentUid: currentUser.uid,
         );
-        expect(mixedCaseMatches, equals(<PlayerProfile>[samiPlayer]));
+        expect(afterUnblock, equals(<PlayerProfile>[samiPlayer]));
 
         final List<PlayerProfile> arabicMatches =
             await repository.searchPlayers(
@@ -416,6 +595,129 @@ void main() {
         );
         expect(deduplicated.length, 1);
         expect(deduplicated.first, equals(tagNamedPlayer));
+
+        await repository.reportUser(
+          reporterUid: currentUser.uid,
+          targetUid: samiPlayer.uid,
+          targetName: samiPlayer.displayName,
+          targetTag: samiPlayer.playerTag,
+          reason: UserReportReason.harassment,
+          details: 'إساءة متكررة',
+        );
+        expect(remote.createdReports.length, 1);
+        expect(remote.createdReports.first['reporterUid'], currentUser.uid);
+        expect(remote.createdReports.first['targetUid'], samiPlayer.uid);
+        expect(
+          remote.createdReports.first['reason'],
+          UserReportReason.harassment.value,
+        );
+        expect(remote.createdReports.first['details'], 'إساءة متكررة');
+      },
+    );
+
+    test(
+      'blocking a user removes active friendship, hides from search and incoming invites, and unblocking restores visibility',
+      () async {
+        final FriendEntry activeFriend = FriendEntry(
+          uid: samiPlayer.uid,
+          displayName: samiPlayer.displayName,
+          playerTag: samiPlayer.playerTag,
+          isOnline: true,
+          addedAt: DateTime(2026, 11, 30),
+        );
+        final FakeFriendsRepository repository = FakeFriendsRepository(
+          directory: <PlayerProfile>[currentUser, samiPlayer, arabicPlayer],
+          initialFriends: <FriendEntry>[activeFriend],
+        );
+        final FriendsCubit cubit = FriendsCubit(repository: repository);
+
+        cubit.startWatching(currentUser.uid);
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.friendsCount, 1);
+
+        final bool blocked = await cubit.blockUser(
+          currentUid: currentUser.uid,
+          targetUid: samiPlayer.uid,
+          targetName: samiPlayer.displayName,
+          targetTag: samiPlayer.playerTag,
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(blocked, isTrue);
+        expect(cubit.state.actionMessage, 'تم حظر اللاعب');
+        expect(cubit.state.friendsCount, 0);
+        expect(cubit.state.isBlocked(samiPlayer.uid), isTrue);
+        expect(cubit.state.blockedUsers.length, 1);
+
+        await cubit.searchPlayers('sami', currentUid: currentUser.uid);
+        expect(cubit.state.searchStatus, FriendSearchStatus.notFound);
+        expect(cubit.state.searchResults, isEmpty);
+
+        final List<RoomInvite> filteredInvites =
+            FirebaseRoomInviteRepository.filterAndSortPendingInvites(
+          <RoomInvite>[
+            RoomInvite(
+              inviteId: 'room_1_uid_me',
+              roomId: 'room_1',
+              roomCode: 'MAF999',
+              senderUid: samiPlayer.uid,
+              senderName: samiPlayer.displayName,
+              senderTag: samiPlayer.playerTag,
+              receiverUid: currentUser.uid,
+              status: RoomInviteStatus.pending,
+              createdAt: DateTime(2026, 12, 2),
+            ),
+          ],
+          blockedUids: cubit.state.blockedUids,
+        );
+        expect(filteredInvites, isEmpty);
+
+        final bool unblocked = await cubit.unblockUser(
+          currentUid: currentUser.uid,
+          targetUid: samiPlayer.uid,
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(unblocked, isTrue);
+        expect(cubit.state.isBlocked(samiPlayer.uid), isFalse);
+        expect(cubit.state.blockedUsers, isEmpty);
+
+        await cubit.searchPlayers('sami', currentUid: currentUser.uid);
+        expect(cubit.state.searchStatus, FriendSearchStatus.found);
+        expect(cubit.state.searchResults, equals(<PlayerProfile>[samiPlayer]));
+
+        await cubit.close();
+        await repository.dispose();
+      },
+    );
+
+    test(
+      'FriendsCubit.reportUser submits valid report and emits Arabic confirmation message',
+      () async {
+        final FakeFriendsRepository repository = FakeFriendsRepository(
+          directory: <PlayerProfile>[currentUser, samiPlayer],
+        );
+        final FriendsCubit cubit = FriendsCubit(repository: repository);
+
+        final bool reported = await cubit.reportUser(
+          reporterUid: currentUser.uid,
+          targetUid: samiPlayer.uid,
+          targetName: samiPlayer.displayName,
+          targetTag: samiPlayer.playerTag,
+          reason: UserReportReason.spam,
+          details: 'دعوات مزعجة',
+        );
+
+        expect(reported, isTrue);
+        expect(cubit.state.actionMessage, 'تم إرسال البلاغ بنجاح');
+        expect(repository.submittedReports.length, 1);
+        expect(
+          repository.submittedReports.first['reason'],
+          UserReportReason.spam.value,
+        );
+
+        await cubit.close();
+        await repository.dispose();
       },
     );
 
@@ -551,7 +853,7 @@ void main() {
     );
 
     testWidgets(
-      'FriendsScreen supports dual-mode name/tag search and sending friend request from multi-result list',
+      'FriendsScreen supports dual-mode search, reporting, blocking, and unblocking from المحظورون sheet',
       (WidgetTester tester) async {
         final FriendRequest incomingReq = FriendRequest(
           requestId: 'req_ui_1',
@@ -634,16 +936,47 @@ void main() {
         expect(find.text('Sami Friend'), findsOneWidget);
         expect(find.text('صديق بالفعل'), findsOneWidget);
         expect(find.text('إرسال طلب'), findsOneWidget);
-        expect(find.text('Sami Host'), findsNothing);
 
-        await tester.tap(find.text('إرسال طلب'));
+        await tester.tap(find.byKey(ValueKey<String>('search_menu_${samiPlayer.uid}')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('إبلاغ عن اللاعب'));
         await tester.pumpAndSettle();
 
-        expect(find.text('تم الإرسال'), findsOneWidget);
+        await tester.tap(find.text('إساءة أو مضايقة'));
+        await tester.pump();
+        await tester.tap(find.text('إرسال البلاغ'));
+        await tester.pumpAndSettle();
+
+        expect(friendsRepo.submittedReports.length, 1);
+        expect(find.text('تم إرسال البلاغ بنجاح'), findsOneWidget);
+
+        await tester.tap(find.byKey(ValueKey<String>('search_menu_${samiPlayer.uid}')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('حظر اللاعب'));
+        await tester.pumpAndSettle();
+
         expect(
-          find.text('تم إرسال طلب الصداقة إلى Sami Alharbi'),
+          find.text(
+            'هل تريد حظر ${samiPlayer.displayName}؟ لن يتمكن من إرسال طلبات صداقة أو دعوات لك',
+          ),
           findsOneWidget,
         );
+
+        await tester.tap(find.text('تأكيد الحظر'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('تم حظر اللاعب'), findsOneWidget);
+        expect(find.text('Sami Alharbi'), findsNothing);
+        expect(find.text('المحظورون (1)'), findsOneWidget);
+
+        await tester.tap(find.text('المحظورون (1)'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sami Alharbi'), findsOneWidget);
+        await tester.tap(find.text('إلغاء الحظر'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('لا يوجد أي لاعبين محظورين حالياً'), findsOneWidget);
       },
     );
   });

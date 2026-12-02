@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0D0D0D" />
+  <title>سياسة الخصوصية وحذف البيانات — مافيا: لعبة الذكاء والشك | Privacy Policy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #0D0D0D;
+      --bg-card-1: #161616;
+      --bg-card-2: #1A1A1A;
+      --crimson: #D90429;
+      --crimson-soft: rgba(217, 4, 41, 0.14);
+      --crimson-border: rgba(217, 4, 41, 0.45);
+      --text-primary: #FFFFFF;
+      --text-body: #E5E2E1;
+      --text-muted: #8E9297;
+      --border-resting: #262626;
+      --border-raised: #333333;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-body);
+      font-family: 'IBM Plex Sans Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.8;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .hero {
+      background: linear-gradient(180deg, var(--bg-card-2) 0%, var(--bg-card-1) 100%);
+      border: 1px solid var(--border-raised);
+      border-top: 3px solid var(--crimson);
+      border-radius: var(--radius-lg);
+      padding: 28px 24px;
+      margin-bottom: 24px;
+    }
+
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background-color: var(--crimson-soft);
+      border: 1px solid var(--crimson-border);
+      color: var(--text-primary);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--crimson);
+      box-shadow: 0 0 10px var(--crimson);
+    }
+
+    .lang-nav {
+      display: flex;
+      gap: 8px;
+    }
+
+    .lang-btn {
+      display: inline-block;
+      text-decoration: none;
+      color: var(--text-primary);
+      background-color: var(--bg-card-2);
+      border: 1px solid var(--border-raised);
+      padding: 6px 14px;
+      border-radius: var(--radius-md);
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .lang-btn:hover,
+    .lang-btn:focus-visible {
+      border-color: var(--crimson);
+      background-color: var(--crimson-soft);
+      outline: none;
+    }
+
+    h1 {
+      color: var(--text-primary);
+      font-size: clamp(1.5rem, 3.2vw, 2.05rem);
+      font-weight: 700;
+      line-height: 1.35;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border-resting);
+    }
+
+    .meta-item {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-resting);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+    }
+
+    .meta-label {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .meta-value {
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .policy-section {
+      margin-top: 28px;
+    }
+
+    .section-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-raised);
+    }
+
+    .section-banner h2 {
+      color: var(--text-primary);
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .tag-pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--crimson);
+      background-color: var(--crimson-soft);
+      border: 1px solid var(--crimson-border);
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+
+    .card {
+      background-color: var(--bg-card-1);
+      border: 1px solid var(--border-resting);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      margin-bottom: 14px;
+    }
+
+    .card.highlight {
+      border-color: var(--crimson-border);
+      background: linear-gradient(180deg, rgba(217, 4, 41, 0.08) 0%, var(--bg-card-1) 100%);
+    }
+
+    .card h3 {
+      color: var(--text-primary);
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .accent-bar {
+      display: inline-block;
+      width: 4px;
+      height: 18px;
+      border-radius: 2px;
+      background-color: var(--crimson);
+      flex-shrink: 0;
+    }
+
+    .card p {
+      font-size: 0.94rem;
+      margin-bottom: 10px;
+      color: var(--text-body);
+    }
+
+    .card p:last-child {
+      margin-bottom: 0;
+    }
+
+    ul, ol {
+      padding-inline-start: 20px;
+      margin-top: 6px;
+      margin-bottom: 8px;
+    }
+
+    li {
+      font-size: 0.94rem;
+      margin-bottom: 8px;
+      color: var(--text-body);
+    }
+
+    li:last-child {
+      margin-bottom: 0;
+    }
+
+    strong {
+      color: var(--text-primary);
+    }
+
+    code {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-resting);
+      color: #FFB3AF;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.86em;
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+    }
+
+    a.email-link {
+      color: #FF4D6A;
+      font-weight: 600;
+      text-decoration: none;
+      border-bottom: 1px dashed rgba(255, 77, 106, 0.5);
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+    }
+
+    a.email-link:hover {
+      color: var(--text-primary);
+      border-bottom-color: var(--crimson);
+    }
+
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border-raised), transparent);
+      margin: 40px 0 32px;
+    }
+
+    footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-resting);
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 18px 14px 48px;
+      }
+
+      .hero,
+      .card {
+        padding: 18px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="hero-top">
+        <span class="brand-badge">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>مافيا — لعبة الذكاء والشك</span>
+        </span>
+        <nav class="lang-nav" aria-label="Language switcher">
+          <a class="lang-btn" href="#ar">العربية</a>
+          <a class="lang-btn" href="#en">English</a>
+          <a class="lang-btn" href="#deletion-ar">حذف البيانات</a>
+        </nav>
+      </div>
+      <h1>سياسة الخصوصية وحذف البيانات</h1>
+      <p class="subtitle">Privacy Policy &amp; Account Data Deletion — Mafia: Game of Wit &amp; Suspicion</p>
+
+      <div class="meta-grid">
+        <div class="meta-item">
+          <span class="meta-label">التطبيق / Application</span>
+          <span class="meta-value">مافيا — لعبة الذكاء والشك</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">معرّف الحزمة / Bundle IDs</span>
+          <span class="meta-value" dir="ltr">com.sami.mafia_app / com.sami.mafiaApp</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">الإصدار / Version</span>
+          <span class="meta-value" dir="ltr">v2.0.0+2</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">التواصل / Support Email</span>
+          <span class="meta-value"><a class="email-link" href="mailto:samialmuhurse@gmail.com">samialmuhurse@gmail.com</a></span>
+        </div>
+      </div>
+    </header>
+
+    <section id="ar" class="policy-section" dir="rtl" lang="ar">
+      <div class="section-banner">
+        <h2>النسخة العربية — سياسة الخصوصية وشروط الاستخدام</h2>
+        <span class="tag-pill">اللغة الأساسية</span>
+      </div>
+
+      <article class="card">
+        <h3><span class="accent-bar" aria-hidden="true"></span>1. هويتنا والتزامنا بالخصوصية</h3>
+        <p>
+          نحن مطورو تطبيق <strong>«مافيا — لعبة الذكاء والشك»</strong> (<code>com.sami.mafia_app</code> على أندرويد و<code>com.sami.mafiaApp</code> على iOS). صُمم التطبيق للعب الجماعي السريع مع الأصدقاء دون الحاجة لإنشاء حسابات تقليدية أو تقديم بريد إلكتروني أو رقم هاتف أو كلمة مرور.
+        </p>
+      </article>
+
+      <article class="card">
+        <h3><span class="accent-bar" aria-hidden="true"></span>2. البيانات التي نجمعها وسبب جمعها</h3>
+        <p>نجمع فقط الحد الأدنى من البيانات اللازمة لتشغيل اللعب الجماعي وقائمة الأصدقاء:</p>
+        <ul>
+          <li><strong>معرّف مصادقة مجهول (Anonymous Firebase UID):</strong> يُنشأ تلقائياً لتمييز جلستك داخل التطبيق وحفظ ملفك وقائمة أصدقائك بأمان دون جمع أي معلومات شخصية تعريفية.</li>
+          <li><strong>الاسم الظاهر للاعب (<code>displayName</code>):</strong> اسم مستعار تختاره بنفسك (من 2 إلى 20 حرفاً) مع نسخة بحث نصية موحدة لتمكين أصدقائك من العثور عليك داخل التطبيق.</li>
+          <li><strong>رمز اللاعب الفريد (<code>#playerTag</code>):</strong> رمز مكون من 6 أحرف وأرقام (مثل <code>#MAF482</code>) لتسهيل إضافتك كصديق.</li>
+          <li><strong>قائمة الأصدقاء والمحظورين والبلاغات:</strong> سجلات طلبات الصداقة وقائمة الأصدقاء وقائمة المستخدمين المحظورين والبلاغات المرسلة لحماية المجتمع.</li>
+          <li><strong>جلسات غرف اللعب المؤقتة ودعوات الغرف:</strong> بيانات الغرفة النشطة وقائمة المشاركين ودعوات الانضمام المؤقتة، وتنتهي صلاحيتها أو تُزال عند انتهاء الجلسة.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><span class="accent-bar" aria-hidden="true"></span>3. أذونات الجهاز (الكاميرا والميكروفون)</h3>
+        <ul>
+          <li><strong>الكاميرا (Camera):</strong> تُستخدم <strong>حصرياً</strong> لمسح رمز الاستجابة السريعة (QR Code) المكون من 6 أرقام للانضمام السريع إلى غرف اللعب الجماعي. لا يقوم التطبيق بالتقاط أو حفظ أو رفع أي صور أو مقاطع فيديو على الإطلاق.</li>
+          <li><strong>الميكروفون (Microphone):</strong> يُستخدم <strong>حصرياً</strong> لميزة تسجيل صوت الليدر الاختيارية في الليلة الأولى، ويُحفظ التسجيل محلياً على جهازك فقط ولا يتم رفعه أو مشاركته مع أي خادم أو طرف ثالث.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><span class="accent-bar" aria-hidden="true"></span>4. الخدمات الخارجية وعدم التتبع</h3>
+        <p>
+          يعتمد التطبيق على خدمات <strong>Google Firebase</strong> (Firebase Authentication وCloud Firestore) حصرياً لتشغيل وظائف التطبيق الأساسية مثل المصادقة المجهولة والمزامنة اللحظية لغرف اللعب والأصدقاء.
+        </p>
+        <p>
+          <strong>نؤكد بشكل قاطع:</strong> لا يحتوي التطبيق على أي إعلانات أو أدوات تتبع إعلانية (Zero Ad Trackers)، ولا نبيع أو نؤجر أو نشارك بياناتك مع أي جهات تسويقية أو وسطاء بيانات.
+        </p>
+      </article>
+
+      <article class="card">
+        <h3><span class="accent-bar" aria-hidden="true"></span>5. سلامة المجتمع والحظر والإبلاغ</h3>
+        <p>
+          يوفر التطبيق أدوات فورية لحظر أي مستخدم أو الإبلاغ عن الأسماء غير اللائقة أو الإساءة أو الإزعاج المتكرر. يؤدي الحظر فوراً إلى إزالة المستخدم من قائمة أصدقائك وإخفائه من البحث ومنعه من إرسال طلبات صداقة أو دعوات غرف إليك.
+        </p>
+      </article>
+
+      <article id="deletion-ar" class="card highlight">
+        <h3><span class="accent-bar" aria-hidden="true"></span>6. حذف الحساب والبيانات نهائياً</h3>
+        <p>يمكنك حذف حسابك وجميع بياناتك المخزنة في أي وقت وبشكل فوري عبر طريقتين:</p>
+        <ol>
+          <li>
+            <strong>الحذف الفوري من داخل التطبيق:</strong> افتح التطبيق ← اضغط على بطاقة اسمك في الشاشة الرئيسية ← اضغط على زر <strong>«حذف حسابي وبياناتي نهائياً»</strong> ← أكّد الحذف. سيؤدي ذلك فوراً ونهائياً إلى مسح ملفك الشخصي وقائمة أصدقائك والمحظورين وطلبات الصداقة ودعوات الغرف وحذف حساب Firebase Authentication الخاص بك ومسح البيانات المحلية على جهازك.
+          </li>
+          <li>
+            <strong>طلب الحذف اليدوي عبر البريد الإلكتروني:</strong> إذا لم يعد التطبيق مثبتاً لديك، يمكنك مراسلتنا على <a class="email-link" href="mailto:samialmuhurse@gmail.com">samialmuhurse@gmail.com</a> مع ذكر رمز اللاعب (<code>#playerTag</code>) أو الاسم الظاهر، وسنقوم بحذف جميع بياناتك نهائياً خلال 7 أيام عمل.
+          </li>
+        </ol>
+      </article>
+
+      <article class="card">
+        <h3><span class="accent-bar" aria-hidden="true"></span>7. التواصل والتحديثات</h3>
+        <p>
+          لأي استفسارات حول الخصوصية أو الأمان أو طلبات حذف البيانات، يرجى التواصل معنا عبر البريد الإلكتروني: <a class="email-link" href="mailto:samialmuhurse@gmail.com">samialmuhurse@gmail.com</a>.
+        </p>
+      </article>
+    </section>
+
+    <div class="divider" role="separator"></div>
+
+    <section id="en" class="policy-section" dir="ltr" lang="en">
+      <div class="section-banner">
+        <h2>English Version — Privacy Policy &amp; Data Deletion</h2>
+        <span class="tag-pill">Store Compliance</span>
+      </div>
+
+      <article class="card">
+        <h3><span class="accent-bar" aria-hidden="true"></span>1. App Identity &amp; Overview</h3>
+        <p>
+          This Privacy Policy applies to <strong>Mafia — Game of Wit &amp; Suspicion</strong> (<strong>«مافيا — لعبة الذكاء والشك»</strong>), published under package/bundle identifiers <code>com.sami.mafia_app</code> (Android) and <code>com.sami.mafiaApp</code> (iOS). The app is designed for instant social gameplay without requiring email registration, phone numbers, or passwords.
+        </p>
+      </article>
+
+      <article class="card">
+        <h3><span class="accent-bar" aria-hidden="true"></span>2. Data We Collect</h3>
+        <p>We collect only the minimal data strictly required for multiplayer rooms, friends, and moderation:</p>
+        <ul>
+          <li><strong>Anonymous Firebase UID:</strong> Automatically generated identifier used solely to authenticate your anonymous session without collecting personal identity details.</li>
+          <li><strong>Display Name (<code>displayName</code>):</strong> A user-chosen nickname (2–20 characters) and its lowercase normalized form for in-app friend search.</li>
+          <li><strong>6-Character Player Tag (<code>#playerTag</code>):</strong> Unique code (e.g., <code>#MAF482</code>) used to let friends add you.</li>
+          <li><strong>Friends, Blocked Lists &amp; Safety Reports:</strong> Friend connections, pending friend requests, blocked user records, and moderation reports submitted to keep the community safe.</li>
+          <li><strong>Temporary Multiplayer Rooms &amp; Room Invites:</strong> Active game room metadata, participant roster, and temporary in-app room invitations that expire or are removed when sessions conclude.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><span class="accent-bar" aria-hidden="true"></span>3. Device Permissions</h3>
+        <ul>
+          <li><strong>Camera:</strong> Used <strong>exclusively</strong> to scan 6-digit multiplayer room QR codes so you can join rooms quickly. No photos or videos are recorded, stored, or uploaded.</li>
+          <li><strong>Microphone:</strong> Used <strong>exclusively</strong> for optional local Night-1 moderator voiceover recording. Audio files are stored strictly locally on your device and are never uploaded to any server.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h3><span class="accent-bar" aria-hidden="true"></span>4. Third-Party Services &amp; Zero Tracking</h3>
+        <p>
+          We use <strong>Google Firebase</strong> (Firebase Authentication and Cloud Firestore) strictly to power core app functionality (anonymous sessions, friend lists, and live room synchronization).
+        </p>
+        <p>
+          <strong>Zero Tracking Commitment:</strong> We include zero advertising SDKs, zero cross-app trackers, and we never sell, rent, or trade user data to third parties.
+        </p>
+      </article>
+
+      <article id="deletion-en" class="card highlight">
+        <h3><span class="accent-bar" aria-hidden="true"></span>5. Account &amp; Data Deletion</h3>
+        <p>You can permanently delete your account and all associated data at any time using either method below:</p>
+        <ol>
+          <li>
+            <strong>Instant In-App Deletion:</strong> Open the app &rarr; tap your player profile card on the Home screen &rarr; tap <strong>«حذف حسابي وبياناتي نهائياً»</strong> (Delete My Account &amp; Data Permanently) &rarr; confirm. This immediately and permanently deletes your Cloud Firestore profile, friends list, blocked list, pending requests, room invites, Firebase Authentication account, and local device cache.
+          </li>
+          <li>
+            <strong>Manual Deletion Request by Email:</strong> If you have already uninstalled the app, email <a class="email-link" href="mailto:samialmuhurse@gmail.com">samialmuhurse@gmail.com</a> with your 6-character <code>#playerTag</code> or display name. Manual deletion requests are completed within 7 business days.
+          </li>
+        </ol>
+      </article>
+
+      <article class="card">
+        <h3><span class="accent-bar" aria-hidden="true"></span>6. Contact Us</h3>
+        <p>
+          For any privacy inquiries, moderation requests, or data deletion support, please contact us at <a class="email-link" href="mailto:samialmuhurse@gmail.com">samialmuhurse@gmail.com</a>.
+        </p>
+      </article>
+    </section>
+
+    <footer>
+      <p>مافيا — لعبة الذكاء والشك &bull; v2.0.0+2 &bull; com.sami.mafia_app / com.sami.mafiaApp</p>
+    </footer>
+  </main>
+</body>
+</html>

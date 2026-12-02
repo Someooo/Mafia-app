@@ -36,6 +36,7 @@ abstract final class PlayerTagValidator {
     required Iterable<PlayerProfile> tagMatches,
     required Iterable<PlayerProfile> nameMatches,
     String? excludeUid,
+    Set<String> blockedUids = const <String>{},
     int limit = maxSearchResults,
   }) {
     final String normalizedExclude = excludeUid?.trim() ?? '';
@@ -47,7 +48,8 @@ abstract final class PlayerTagValidator {
       }
       if (candidate.uid.isEmpty ||
           (normalizedExclude.isNotEmpty &&
-              candidate.uid == normalizedExclude)) {
+              candidate.uid == normalizedExclude) ||
+          blockedUids.contains(candidate.uid)) {
         return;
       }
       uniqueByUid.putIfAbsent(candidate.uid, () => candidate);

@@ -7,6 +7,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../friends/presentation/cubit/friends_cubit.dart';
+import '../../../friends/presentation/cubit/friends_state.dart';
 import '../../../profile/domain/entities/player_profile.dart';
 import '../../../profile/presentation/cubit/profile_cubit.dart';
 import '../../../room/domain/entities/game_room.dart';
@@ -97,25 +99,38 @@ class RoomInviteListenerOverlay extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         child,
-        BlocSelector<RoomCubit, RoomState, String?>(
-          selector: (RoomState state) => state.room?.roomId,
-          builder: (BuildContext context, String? activeRoomId) {
-            return BlocSelector<
-                RoomInviteCubit,
-                RoomInviteState,
-                ({
-                  RoomInvite? topInvite,
-                  bool isResponding,
-                })>(
-              selector: (RoomInviteState state) => (
-                topInvite: state.activeTopInvite,
-                isResponding: state.isResponding,
-              ),
-              builder: (BuildContext context, data) {
-                final RoomInvite? invite = data.topInvite;
-                if (invite == null || activeRoomId == invite.roomId) {
-                  return const SizedBox.shrink();
-                }
+        BlocSelector<FriendsCubit, FriendsState, Set<String>>(
+          selector: (FriendsState state) => state.blockedUids,
+          builder: (BuildContext context, Set<String> blockedUids) {
+            return BlocSelector<RoomCubit, RoomState, String?>(
+              selector: (RoomState state) => state.room?.roomId,
+              builder: (BuildContext context, String? activeRoomId) {
+                return BlocSelector<
+                    RoomInviteCubit,
+                    RoomInviteState,
+                    ({
+                      RoomInvite? topInvite,
+                      bool isResponding,
+                    })>(
+                  selector: (RoomInviteState state) {
+                    RoomInvite? visibleInvite;
+                    for (final RoomInvite candidate in state.incomingInvites) {
+                      if (!blockedUids.contains(candidate.senderUid) &&
+                          activeRoomId != candidate.roomId) {
+                        visibleInvite = candidate;
+                        break;
+                      }
+                    }
+                    return (
+                      topInvite: visibleInvite,
+                      isResponding: state.isResponding,
+                    );
+                  },
+                  builder: (BuildContext context, data) {
+                    final RoomInvite? invite = data.topInvite;
+                    if (invite == null) {
+                      return const SizedBox.shrink();
+                    }
 
                 return Positioned(
                   top: 0,
@@ -278,6 +293,8 @@ class RoomInviteListenerOverlay extends StatelessWidget {
                 );
               },
             );
+          },
+        );
           },
         ),
       ],

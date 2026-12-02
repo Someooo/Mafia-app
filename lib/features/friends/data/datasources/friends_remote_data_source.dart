@@ -4,7 +4,9 @@ import '../../../profile/data/models/player_profile_model.dart';
 import '../../../profile/domain/entities/player_profile.dart';
 import '../../domain/entities/friend_request.dart';
 import '../../domain/entities/player_tag_validator.dart';
+import '../../domain/entities/user_report_reason.dart';
 import '../../domain/exceptions/friends_exception.dart';
+import '../models/blocked_user_model.dart';
 import '../models/friend_entry_model.dart';
 import '../models/friend_request_model.dart';
 
@@ -48,6 +50,31 @@ abstract class FriendsRemoteDataSource {
   Stream<List<FriendRequestModel>> watchIncomingRequestModels(
     String currentUid,
   );
+
+  Future<Set<String>> getBlockedUids(String currentUid);
+
+  Stream<List<BlockedUserModel>> watchBlockedUserModels(String currentUid);
+
+  Future<void> blockUserAtomically({
+    required String currentUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+  });
+
+  Future<void> unblockUser({
+    required String currentUid,
+    required String targetUid,
+  });
+
+  Future<void> createUserReport({
+    required String reporterUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+    required UserReportReason reason,
+    String? details,
+  });
 }
 
 class FirestoreFriendsRemoteDataSource implements FriendsRemoteDataSource {
@@ -331,5 +358,158 @@ class FirestoreFriendsRemoteDataSource implements FriendsRemoteDataSource {
         );
       return List<FriendRequestModel>.unmodifiable(models);
     }).handleError((_) {});
+  }
+
+  @override
+  Future<Set<String>> getBlockedUids(String currentUid) async {
+    final FirebaseFirestore? firestore = _resolveFirestore();
+    final String trimmedUid = currentUid.trim();
+    if (firestore == null || trimmedUid.isEmpty) {
+      return const <String>{};
+    }
+
+    try {
+      final QuerySnapshot<Map<String, dynamic>> snapshot = await firestore
+          .collection('users')
+          .doc(trimmedUid)
+          .collection('blocked_users')
+          .get();
+      final Set<String> uids = <String>{};
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snapshot.docs) {
+        final String uid = (doc.data()['uid'] as String?)?.trim() ?? doc.id;
+        if (uid.isNotEmpty) {
+          uids.add(uid);
+        }
+      }
+      return Set<String>.unmodifiable(uids);
+    } catch (_) {
+      return const <String>{};
+    }
+  }
+
+  @override
+  Stream<List<BlockedUserModel>> watchBlockedUserModels(String currentUid) {
+    final FirebaseFirestore? firestore = _resolveFirestore();
+    final String trimmedUid = currentUid.trim();
+    if (firestore == null || trimmedUid.isEmpty) {
+      return Stream<List<BlockedUserModel>>.value(const <BlockedUserModel>[]);
+    }
+
+    return firestore
+        .collection('users')
+        .doc(trimmedUid)
+        .collection('blocked_users')
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snapshot) {
+      final List<BlockedUserModel> models = snapshot.docs
+          .map(
+            (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+                BlockedUserModel.fromFirestore(doc.id, doc.data()),
+          )
+          .toList()
+        ..sort(
+          (BlockedUserModel a, BlockedUserModel b) =>
+              b.blockedAt.compareTo(a.blockedAt),
+        );
+      return List<BlockedUserModel>.unmodifiable(models);
+    }).handleError((_) {});
+  }
+
+  @override
+  Future<void> blockUserAtomically({
+    required String currentUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+  }) async {
+    final FirebaseFirestore firestore = _requireFirestore();
+    final CollectionReference<Map<String, dynamic>> usersRef =
+        firestore.collection('users');
+    final CollectionReference<Map<String, dynamic>> requestsRef =
+        firestore.collection('friend_requests');
+
+    final List<QuerySnapshot<Map<String, dynamic>>> requestSnapshots =
+        await Future.wait(<Future<QuerySnapshot<Map<String, dynamic>>>>[
+      requestsRef.where('senderUid', isEqualTo: currentUid).get(),
+      requestsRef.where('receiverUid', isEqualTo: currentUid).get(),
+    ]);
+
+    final WriteBatch batch = firestore.batch();
+
+    batch.set(
+      usersRef.doc(currentUid).collection('blocked_users').doc(targetUid),
+      BlockedUserModel.toCreateFirestore(
+        uid: targetUid,
+        displayName: targetName,
+        playerTag: targetTag,
+      ),
+    );
+
+    batch.delete(
+      usersRef.doc(currentUid).collection('friends').doc(targetUid),
+    );
+    batch.delete(
+      usersRef.doc(targetUid).collection('friends').doc(currentUid),
+    );
+
+    final Set<String> updatedRequestPaths = <String>{};
+    for (final QuerySnapshot<Map<String, dynamic>> snapshot
+        in requestSnapshots) {
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snapshot.docs) {
+        final Map<String, dynamic> data = doc.data();
+        final String senderUid = (data['senderUid'] as String?) ?? '';
+        final String receiverUid = (data['receiverUid'] as String?) ?? '';
+        final String status = (data['status'] as String?) ?? '';
+        final bool involvesTarget =
+            (senderUid == currentUid && receiverUid == targetUid) ||
+                (senderUid == targetUid && receiverUid == currentUid);
+        if (involvesTarget &&
+            status == FriendRequestStatus.pending.value &&
+            updatedRequestPaths.add(doc.reference.path)) {
+          batch.update(doc.reference, <String, dynamic>{
+            'status': FriendRequestStatus.declined.value,
+          });
+        }
+      }
+    }
+
+    await batch.commit();
+  }
+
+  @override
+  Future<void> unblockUser({
+    required String currentUid,
+    required String targetUid,
+  }) async {
+    final FirebaseFirestore firestore = _requireFirestore();
+    await firestore
+        .collection('users')
+        .doc(currentUid)
+        .collection('blocked_users')
+        .doc(targetUid)
+        .delete();
+  }
+
+  @override
+  Future<void> createUserReport({
+    required String reporterUid,
+    required String targetUid,
+    required String targetName,
+    required String targetTag,
+    required UserReportReason reason,
+    String? details,
+  }) async {
+    final FirebaseFirestore firestore = _requireFirestore();
+    await firestore.collection('user_reports').add(<String, dynamic>{
+      'reporterUid': reporterUid.trim(),
+      'targetUid': targetUid.trim(),
+      'targetName': targetName.trim(),
+      'targetTag': targetTag.trim().toUpperCase(),
+      'reason': reason.value,
+      'details': (details ?? '').trim(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
   }
 }

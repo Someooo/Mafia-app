@@ -29,6 +29,7 @@ class FirebaseProfileRepository implements ProfileRepository {
       'obsidian_syndicate_profile_created_at';
 
   static const String _tagChars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  static const int _maxBatchOperations = 450;
 
   final FirebaseAuth? _firebaseAuth;
   final FirebaseFirestore? _firestore;
@@ -160,6 +161,15 @@ class FirebaseProfileRepository implements ProfileRepository {
     _latestProfile = profile;
   }
 
+  Future<void> _clearCachedProfile() async {
+    final SharedPreferences prefs = await _resolvePrefs();
+    await prefs.remove(_uidCacheKey);
+    await prefs.remove(_nameCacheKey);
+    await prefs.remove(_tagCacheKey);
+    await prefs.remove(_createdAtCacheKey);
+    _latestProfile = null;
+  }
+
   void _broadcastProfile(PlayerProfile profile) {
     if (!_profileController.isClosed) {
       _profileController.add(profile);
@@ -198,6 +208,96 @@ class FirebaseProfileRepository implements ProfileRepository {
       data,
       fallbackTag: generateCandidateTag(),
     ).toEntity();
+  }
+
+  Future<void> _commitDeleteReferences(
+    FirebaseFirestore firestore,
+    List<DocumentReference<Map<String, dynamic>>> refs,
+  ) async {
+    if (refs.isEmpty) {
+      return;
+    }
+
+    final Map<String, DocumentReference<Map<String, dynamic>>> uniqueByPath =
+        <String, DocumentReference<Map<String, dynamic>>>{};
+    for (final DocumentReference<Map<String, dynamic>> ref in refs) {
+      uniqueByPath[ref.path] = ref;
+    }
+
+    final List<DocumentReference<Map<String, dynamic>>> deduplicated =
+        uniqueByPath.values.toList(growable: false);
+
+    for (int start = 0; start < deduplicated.length; start += _maxBatchOperations) {
+      final int end = min(start + _maxBatchOperations, deduplicated.length);
+      final WriteBatch batch = firestore.batch();
+      for (int i = start; i < end; i++) {
+        batch.delete(deduplicated[i]);
+      }
+      await batch.commit();
+    }
+  }
+
+  Future<void> _deleteFirestoreUserData({
+    required FirebaseFirestore firestore,
+    required String uid,
+  }) async {
+    final List<DocumentReference<Map<String, dynamic>>> refsToDelete =
+        <DocumentReference<Map<String, dynamic>>>[];
+
+    final DocumentReference<Map<String, dynamic>> userDocRef =
+        firestore.collection('users').doc(uid);
+
+    final QuerySnapshot<Map<String, dynamic>> friendsSnapshot =
+        await userDocRef.collection('friends').get();
+    for (final QueryDocumentSnapshot<Map<String, dynamic>> friendDoc
+        in friendsSnapshot.docs) {
+      refsToDelete.add(friendDoc.reference);
+      refsToDelete.add(
+        firestore
+            .collection('users')
+            .doc(friendDoc.id)
+            .collection('friends')
+            .doc(uid),
+      );
+    }
+
+    final QuerySnapshot<Map<String, dynamic>> blockedSnapshot =
+        await userDocRef.collection('blocked_users').get();
+    for (final QueryDocumentSnapshot<Map<String, dynamic>> blockedDoc
+        in blockedSnapshot.docs) {
+      refsToDelete.add(blockedDoc.reference);
+    }
+
+    final List<QuerySnapshot<Map<String, dynamic>>> relatedSnapshots =
+        await Future.wait(<Future<QuerySnapshot<Map<String, dynamic>>>>[
+      firestore
+          .collection('friend_requests')
+          .where('senderUid', isEqualTo: uid)
+          .get(),
+      firestore
+          .collection('friend_requests')
+          .where('receiverUid', isEqualTo: uid)
+          .get(),
+      firestore
+          .collection('room_invites')
+          .where('senderUid', isEqualTo: uid)
+          .get(),
+      firestore
+          .collection('room_invites')
+          .where('receiverUid', isEqualTo: uid)
+          .get(),
+    ]);
+
+    for (final QuerySnapshot<Map<String, dynamic>> snapshot in relatedSnapshots) {
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in snapshot.docs) {
+        refsToDelete.add(doc.reference);
+      }
+    }
+
+    refsToDelete.add(userDocRef);
+
+    await _commitDeleteReferences(firestore, refsToDelete);
   }
 
   @override
@@ -310,6 +410,47 @@ class FirebaseProfileRepository implements ProfileRepository {
 
     _broadcastProfile(updated);
     return updated;
+  }
+
+  @override
+  Future<void> deleteAccountAndData() async {
+    await _firestoreSubscription?.cancel();
+    _firestoreSubscription = null;
+
+    final FirebaseAuth? auth = _resolveAuth();
+    final FirebaseFirestore? firestore = _resolveFirestore();
+    final User? currentUser = auth?.currentUser;
+    final String? uid = currentUser?.uid ?? _latestProfile?.uid;
+
+    if (firestore != null &&
+        uid != null &&
+        uid.isNotEmpty &&
+        !uid.startsWith('local_')) {
+      await _deleteFirestoreUserData(
+        firestore: firestore,
+        uid: uid,
+      );
+    }
+
+    await _clearCachedProfile();
+
+    if (currentUser != null) {
+      try {
+        await currentUser.delete();
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'requires-recent-login') {
+          await auth?.signOut();
+        } else {
+          await auth?.signOut();
+        }
+      } catch (_) {
+        try {
+          await auth?.signOut();
+        } catch (_) {}
+      }
+    }
+
+    await ensureAuthenticatedProfile();
   }
 
   @override

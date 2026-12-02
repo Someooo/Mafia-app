@@ -126,6 +126,28 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
     }
   }
 
+  Future<void> stopListening() async {
+    _watchedReceiverUid = null;
+    _watchedSentKey = null;
+    final StreamSubscription<List<RoomInvite>>? incomingSub =
+        _incomingSubscription;
+    final StreamSubscription<Set<String>>? sentSub = _sentSubscription;
+    _incomingSubscription = null;
+    _sentSubscription = null;
+
+    await Future.wait(<Future<void>>[
+      if (incomingSub != null) incomingSub.cancel(),
+      if (sentSub != null) sentSub.cancel(),
+    ]);
+  }
+
+  Future<void> reset() async {
+    await stopListening();
+    if (!isClosed) {
+      emit(const RoomInviteState());
+    }
+  }
+
   void clearFeedback() {
     if (isClosed) {
       return;
@@ -337,8 +359,7 @@ class RoomInviteCubit extends Cubit<RoomInviteState> {
 
   @override
   Future<void> close() async {
-    await _incomingSubscription?.cancel();
-    await _sentSubscription?.cancel();
+    await stopListening();
     return super.close();
   }
 }

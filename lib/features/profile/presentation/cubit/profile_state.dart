@@ -5,6 +5,7 @@ enum ProfileStatus {
   loading,
   loaded,
   updating,
+  deleting,
   error,
 }
 
@@ -23,6 +24,7 @@ class ProfileState {
   bool get isLoading => status == ProfileStatus.loading;
   bool get isLoaded => status == ProfileStatus.loaded;
   bool get isUpdating => status == ProfileStatus.updating;
+  bool get isDeleting => status == ProfileStatus.deleting;
   bool get hasError => status == ProfileStatus.error;
 
   static const Object _unset = Object();
